@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GTS desk</title>
+<meta name="claude:search" content="A searchable reference for SAP Global Trade Services consultants and ABAP developers. Look up BADIs, RFC function modules and APIs, SPRO configuration paths and common error messages for compliance, customs and preference management, or ask Claude a GTS question. Dense light and dark reference console, similar to a transaction cheat sheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one dense working column. Sticky search bar, tab row, area filters, then expandable reference rows. */
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --ink:#14202b; --muted:#5b6b7a; --line:#d9e0e6;
+  --accent:#0b5cad; --accent-ink:#ffffff; --accent-soft:#e3eefa;
+  --code-bg:#edf1f5; --ok:#1d7a46; --warn:#a15c00; --bad:#b3261e;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f161d; --surface:#17212b; --ink:#e6edf3; --muted:#93a3b3; --line:#27343f;
+    --accent:#5aa7f0; --accent-ink:#06121e; --accent-soft:#16304a;
+    --code-bg:#1f2c38; --ok:#4cc382; --warn:#e0a040; --bad:#ff8a80; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --surface:#17212b; --ink:#e6edf3; --muted:#93a3b3; --line:#27343f;
+  --accent:#5aa7f0; --accent-ink:#06121e; --accent-soft:#16304a;
+  --code-bg:#1f2c38; --ok:#4cc382; --warn:#e0a040; --bad:#ff8a80; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:980px;margin:0 auto}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:16px 8px}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.brand h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.brand span{color:var(--muted);font-size:13px}
+.search{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:0 12px}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;padding:11px 0;outline:none}
+.search kbd{font-family:var(--font-mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:12px;border-bottom:1px solid var(--line)}
+.tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:inherit;font-weight:500;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .n{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-left:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 6px}
+.chip{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:3px 10px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.meta{color:var(--muted);font-size:13px;margin:8px 0 10px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.list{display:flex;flex-direction:column;gap:8px}
+details.row{background:var(--surface);border:1px solid var(--line);border-radius:6px}
+details.row[open]{border-color:var(--accent)}
+details.row>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+details.row>summary::-webkit-details-marker{display:none}
+.nm{font-family:var(--font-mono);font-size:13.5px;font-weight:500;overflow-wrap:anywhere;color:var(--ink)}
+.ti{grid-column:1;color:var(--muted);font-size:14px}
+.tags{grid-column:2;grid-row:1 / span 2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:260px}
+.tag{font-size:11.5px;letter-spacing:.03em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--muted);white-space:nowrap}
+.tag.side{color:var(--accent);border-color:var(--accent)}
+.tag.warn{color:var(--warn);border-color:var(--warn)}
+.detail{padding:0 14px 14px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.detail h4{margin:0 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.detail p{margin:0;max-width:70ch}
+.detail ul{margin:0;padding-left:18px;max-width:70ch}
+.detail li+li{margin-top:4px}
+code,.mono{font-family:var(--font-mono);font-size:13px;background:var(--code-bg);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{appearance:none;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 12px;border-radius:5px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{color:var(--accent-ink);opacity:.92}
+.btn:disabled{opacity:.5;cursor:default}
+.src{font-size:13px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.src a{color:var(--accent)}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:6px;padding:24px;color:var(--muted);text-align:center}
+.foot{margin-top:28px;color:var(--muted);font-size:13px;max-width:78ch}
+
+/* Ask panel */
+.ask{display:flex;flex-direction:column;gap:12px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap}
+.log{display:flex;flex-direction:column;gap:10px}
+.msg{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.msg.you{background:var(--accent-soft);border-color:transparent}
+.msg .who{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.composer{display:flex;flex-direction:column;gap:8px}
+.composer textarea{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;padding:10px 12px}
+.composer .opts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:13px}
+.note{color:var(--muted);font-size:13px}
+@media (max-width:560px){
+  details.row>summary{grid-template-columns:minmax(0,1fr)}
+  .tags{grid-column:1;grid-row:auto;justify-content:flex-start;max-width:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>GTS desk</h1><span>BADIs, APIs, configuration and error lookups for SAP Global Trade Services</span></div>
+    <label class="search" for="q">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search an object, message, SPRO node or topic, for example SD0B, license, SPL screening" aria-label="Search">
+      <kbd>/</kbd>
+    </label>
+    <div class="tabs" role="tablist" id="tabs"></div>
+  </header>
+
+  <div class="chips" id="chips" role="group" aria-label="Filter by area"></div>
+  <div class="meta" id="meta" aria-live="polite"></div>
+  <div class="list" id="list"></div>
+
+  <section class="ask" id="ask" hidden>
+    <p class="note" style="margin:0;max-width:70ch">Ask a GTS question in your own words. Claude answers from general SAP GTS knowledge and the entries in this desk. Check object names in your own release (SE18, SE37, SPRO) before you rely on them.</p>
+    <div class="sugg" id="sugg"></div>
+    <div class="log" id="log"></div>
+    <div class="composer">
+      <textarea id="prompt" placeholder="For example: I need to add a custom field from the delivery to the GTS customs document. Which BAdIs do I touch on each side?" aria-label="Your question"></textarea>
+      <div class="opts">
+        <button class="btn primary" id="send" type="button">Ask Claude</button>
+        <button class="btn" id="stop" type="button" hidden>Stop</button>
+        <button class="btn" id="clear" type="button">Clear</button>
+        <label id="webwrap" hidden><input type="checkbox" id="web"> Search the web for current notes</label>
+        <span id="askstatus" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot" id="foot">Entries come from SAP Help, SAP Knowledge Base articles, SAP Community threads and training material, each linked under its entry. GTS objects differ by release (7.x, 10.x, edition for SAP HANA), so confirm in your system before you build on one.</p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var S={
+  sap:{l:"SAP Help: compliance checks menu path",u:"https://help.sap.com/saphelp_crm60/helpdata/en/47/463271b61c1a41e10000000a1553f7/content.htm"},
+  d0a:{l:"SAP datasheet: BADI_IFESD0A",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_ifesd0a.html"},
+  d0b:{l:"SAP datasheet: BADI_IFESD0B",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_ifesd0b.html"},
+  d0c:{l:"SAP datasheet: BADI_IFESD0C",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_ifesd0c.html"},
+  m0a:{l:"SAP datasheet: BADI_IFEMM0A",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_ifemm0a.html"},
+  m0c:{l:"SAP datasheet: BADI_IFEMM0C",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_ifemm0c.html"},
+  gid:{l:"SAP datasheet: BADI_CUS_GID",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_cus_gid.html"},
+  cmod:{l:"SAP datasheet: GTS_CMOD",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/gts_cmod.html"},
+  stk:{l:"SAP datasheet: BADI_STOCKLI",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_stockli.html"},
+  cuwl:{l:"SAP datasheet: CUS_CUWL",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/cus_cuwl.html"},
+  cwl:{l:"SAP datasheet: BADI_CWLCD01",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_cwlcd01.html"},
+  cwo:{l:"SAP datasheet: CUSWLO_MAPCD",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/cuswlo_mapcd.html"},
+  mapcdo:{l:"SAP datasheet: BADI_MAP_CDO",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_map_cdo.html"},
+  chg:{l:"SAP datasheet: BADI_CHGMESS",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_chgmess.html"},
+  edi:{l:"SAP datasheet: ECC_INBOUND",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/ecc_inbound.html"},
+  cdfs:{l:"SAP datasheet: BADI_CDOC_FS",u:"https://www.sapdatasheet.org/abap/cus0//sapsll/badi_cdoc_fs.html"},
+  lcc:{l:"SAP Community: customs document creation BAdI",u:"https://groups.community.sap.com:443/t5/financial-management-q-a/gts-customs-document-creation-badi/qaq-p/11232290"},
+  splc:{l:"SAP Community: SPL comparison procedure BAdI",u:"https://community.sap.com/t5/financial-management-q-a/additional-legal-control-for-spl-should-not-be-active-during-partner/qaq-p/11911316"},
+  splr:{l:"KBA 3507899: BAdI /SAPSLL/ES_SPL_RESULT",u:"https://userapps.support.sap.com/sap/support/knowledge/en/3507899"},
+  ui:{l:"KBA 3671141: BAdI /SAPSLL/BADI_CDOC_EXT_UI",u:"https://userapps.support.sap.com/sap/support/knowledge/en/3671141"},
+  note:{l:"SAP Community: latest customs notes",u:"https://blogs.sap.com/2015/10/16/latest-notes-for-customs-management-functionality/"},
+  bom:{l:"SAP Community: BOM explosion in customs documents",u:"https://archive.sap.com/discussions/thread/3921557"},
+  cdc:{l:"SAP Community: create a customs declaration with the FM",u:"https://archive.sap.com/discussions/thread/3578609"},
+  a6800:{l:"SAP Community: API_6800_SYNCH_MASS",u:"https://archive.sap.com/discussions/thread/3601920"},
+  a6800b:{l:"SAP Community: change a customs document via API",u:"https://answers.sap.com/questions/690738/how-to-change-customs-document-via-sapsllapi6800sy.html"},
+  a6800c:{l:"SAP Community: calling the RFC manually",u:"https://archive.sap.com/discussions/thread/3605697"},
+  tewm:{l:"KBA 2684235: API_6800_TEWM_SYNCH",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2684235"},
+  e801:{l:"KBA 1897989: IDoc IE801 and CUSTOMS_DOC_CREATE",u:"https://userapps.support.sap.com/sap/support/knowledge/en/1897989"},
+  legal:{l:"SAP blog: legal regulation setup",u:"https://blogs.sap.com/2019/08/08/legal-regulation-configuration-setup-in-sap-gts/"},
+  custlr:{l:"SAP Learning: legal regulations in Customs Management",u:"https://learning.sap.com/courses/configuring-the-essential-functions-of-sap-global-trade-services/activating-legal-regulations-for-customs-management_f9600f6a-7425-4ed7-ab76-776431047db0"},
+  spl:{l:"SAP Learning: address comparison for SPL",u:"https://learning.sap.com/courses/configuring-the-essential-functions-of-sap-global-trade-services/configuring-address-comparison"},
+  splsw:{l:"KBA 1454104: SPL screening programs",u:"https://userapps.support.sap.com/sap/support/knowledge/en/1454104"},
+  splpos:{l:"KBA 1885762: positive and negative lists",u:"https://userapps.support.sap.com/sap/support/knowledge/en/1885762"},
+  splreset:{l:"KBA 3721663: new legal regulation not screened",u:"https://userapps.support.sap.com/sap/support/knowledge/en/3721663"},
+  syscom:{l:"SAP blog: feeder system to GTS connection",u:"https://blogs.sap.com/2014/10/04/establishing-connection-between-sap-feeder-system-and-sap-gts-system/"},
+  plug:{l:"SAP PRESS: plug-in settings for GTS in S/4HANA",u:"https://blog.sap-press.com/plug-in-settings-for-gts-in-sap-s4hana"},
+  pref:{l:"SAPinsider: preference processing setup",u:"https://sapinsider.org/set-up-preference-processing-to-delineate-customs-tariff-priorities-and-manage-risk-with-global-sourcing/"},
+  plug2:{l:"SAPinsider: control settings for document transfer",u:"https://sapinsider.org/?p=15508"},
+  k1460262:{l:"KBA 1460262: document types on initial transfer",u:"https://userapps.support.sap.com/sap/support/knowledge/en/1460262"},
+  k2171810:{l:"KBA 2171810: SD0C doc type mapping",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2171810"},
+  k2147203:{l:"KBA 2147203: invoice not transferred",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2147203"},
+  k2492769:{l:"KBA 2492769: license type not determined",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2492769"},
+  k1638607:{l:"KBA 1638607: item not transferred, no check date",u:"https://userapps.support.sap.com/sap/support/knowledge/en/1638607"},
+  k2436283:{l:"KBA 2436283: blocked item, recheck",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2436283"},
+  k3638572:{l:"KBA 3638572: no active legal regulation",u:"https://userapps.support.sap.com/sap/support/knowledge/en/3638572"},
+  k2230026:{l:"KBA 2230026: no SPL control data",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2230026"},
+  k2814018:{l:"KBA 2814018: RFC connection not defined",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2814018"},
+  k2209363:{l:"KBA 2209363: cannot determine customs document type",u:"https://userapps.support.sap.com/sap/support/knowledge/en/2209363"},
+  k3056695:{l:"KBA 3056695: offline SPL screening",u:"https://userapps.support.sap.com/sap/support/knowledge/en/3056695"},
+  k1461694:{l:"KBA 1461694: positive/negative list partners",u:"https://userapps.support.sap.com/sap/support/knowledge/en/1461694"}
+};
+
+var AREAS=["Compliance","Customs","Preference","Integration","Platform"];
+
+var DATA=[
+/* ---------- BADIs ---------- */
+{t:"badi",n:"/SAPSLL/BADI_IFESD0A",side:"ERP plug-in",area:["Compliance","Integration"],
+ ti:"Mapping and enrichment of sales documents (SD0A)",
+ d:"Changes the data mapped from a sales order before it is replicated to GTS. It also carries customer fields through the extended interface structures.",
+ use:"Add or correct fields on the GTS customs document for sales orders, for example a custom incoterm location or a partner role.",
+ where:"IMG: Business Add-Ins for SAP Compliance Management. Transaction SE18 for the definition, SE19 for the implementation. Lives in plug-in package /SAPSLL/PLUG_IN_R3.",
+ notes:["The same family covers deliveries (SD0B), billing documents (SD0C), purchasing (MM0A) and material documents (MM0C).","To trace what is sent, set a breakpoint in function module /SAPSLL/CD_SD0A_R3 and inspect the structure passed to GTS."],
+ src:["d0a","a6800c"]},
+{t:"badi",n:"/SAPSLL/BADI_IFESD0B",side:"ERP plug-in",area:["Compliance","Customs","Integration"],
+ ti:"Mapping and enrichment of outbound deliveries (SD0B)",
+ d:"Same idea as SD0A for outbound deliveries. Used to enrich or correct the data that creates the customs document for a delivery.",
+ use:"Export scenarios where delivery data (packing, weights, partners) needs adjusting before GTS checks or customs declaration.",
+ where:"IMG enhancement spot: Transfer External Data to Customs Document, under Business Add-Ins for SAP Compliance Management.",
+ notes:["For bills of material on deliveries, see the BOM explosion method /SAPSLL/IF_EX_BOM_SD0BR3~API_BOM_EXPLODE."],
+ src:["d0b","bom"]},
+{t:"badi",n:"/SAPSLL/BADI_IFESD0C",side:"ERP plug-in",area:["Customs","Preference","Integration"],
+ ti:"Mapping and enrichment of billing documents (SD0C)",
+ d:"Adjusts billing document data on its way to GTS. It is relevant for Customs Management and for preference processing.",
+ use:"Add custom billing fields to the customs document, or change what is mapped for pro-forma invoices that drive export declarations.",
+ where:"IMG: Business Add-Ins for SAP Customs Management, under the related enhancement spots.",
+ notes:["If an invoice does not arrive in GTS and you see Legal Control: Doc Type Mapping not Maintained, the cause is customizing, not this BAdI. See the error entry for /SAPSLL/PLUGINR3 006."],
+ src:["d0c","k2171810"]},
+{t:"badi",n:"/SAPSLL/BADI_IFEMM0A",side:"ERP plug-in",area:["Compliance","Integration"],
+ ti:"Mapping and enrichment of purchasing documents (MM0A)",
+ d:"Edits the mapping used when purchase orders are transferred to GTS. It covers the functional scope of the old user exit function module EXIT_SAPLSLL_LEG_CDPIR3_002 (enhancement project SLLLEG01) and adds structures for customer data.",
+ use:"Move legacy SLLLEG01 exit logic into a BAdI, or add custom fields on import documents.",
+ where:"IMG: Business Add-Ins for SAP Compliance Management. Implementation per the Enhancement Framework.",
+ notes:["If you still have code in EXIT_SAPLSLL_LEG_CDPIR3_002, plan to migrate it."],
+ src:["m0a"]},
+{t:"badi",n:"/SAPSLL/BADI_IFEMM0C",side:"ERP plug-in",area:["Customs","Integration"],
+ ti:"Mapping and enrichment of material documents (MM0C)",
+ d:"Edits data from goods movements that feed the customs worklist and customs declarations.",
+ use:"Add data to customs worklist entries, or connect external applications to customs declarations and customs shipments.",
+ where:"Enhancement spots: Transfer External Data to Customs Worklist, and Connect External Applications to Customs Declarations and Customs Shipments.",
+ notes:[],src:["m0c"]},
+{t:"badi",n:"/SAPSLL/GTS_CMOD",side:"ERP plug-in",area:["Integration"],
+ ti:"Override the RFC destination for document transfer",
+ d:"Lets you override the RFC destination configured in the plug-in for sales orders, outbound deliveries and billing documents. Methods include CHANGE_RFC_DEST_SD0A, CHANGE_RFC_DEST_MM0A, CHANGE_RFC_DEST_MM0B and CHANGE_RFC_DEST_MM0B_SK.",
+ use:"Route documents of one company code or plant to a different GTS system.",
+ where:"Plug-in menu /SAPSLL/MENU_LEGALR3 holds the RFC destinations. The BAdI overrides them per document.",
+ notes:["Each method receives the item data and a changing parameter CV_RFC_DEST."],
+ src:["cmod"]},
+{t:"badi",n:"/SAPSLL/BADI_CUS_GID",side:"ERP plug-in",area:["Customs"],
+ ti:"Additional stock ID for customs warehouse and inward processing",
+ d:"Supplies an extra identifier for stock separation in the feeder system, for example country of origin by batch. Used for the customs warehouse and inward processing inventory.",
+ use:"You must keep dutiable and duty-unpaid stock apart by an attribute that standard fields do not cover.",
+ where:"Package /SAPSLL/PLUG_IN_R3 in the feeder system.",
+ notes:["No implementation is active in standard.","The BAdI does not support multiple use."],
+ src:["gid"]},
+{t:"badi",n:"/SAPSLL/BADI_STOCKLI",side:"GTS",area:["Customs"],
+ ti:"Customs warehouse stock lists with custom fields",
+ d:"Extends the customs warehouse stock lists with customer-defined fields: duty-unpaid individual stock items, receipts and issues, the extended view, and the opening and closing stock list.",
+ use:"Add fields to a customs warehouse list for audits.",
+ where:"Component SLL-LEG-CUS. First add the fields to the display structures in the stock list includes, then implement the BAdI.",
+ notes:[],src:["stk"]},
+{t:"badi",n:"/SAPSLL/CUS_CUWL",side:"GTS",area:["Customs"],
+ ti:"Customs worklist: grouping of entries into declarations",
+ d:"Changes how background processing groups customs worklist entries into customs declarations after goods receipt.",
+ use:"Your declarations must split or combine by a rule other than the standard grouping, for example by supplier reference.",
+ where:"IMG activity /SAPSLL/CUS_CUWL, component SLL-LEG-CUS.",
+ notes:[],src:["cuwl"]},
+{t:"badi",n:"/SAPSLL/BADI_CWLCD01",side:"GTS",area:["Customs"],
+ ti:"Worklist to customs declaration, before goods receipt",
+ d:"Transfers external data from the customs worklist into a customs declaration before goods receipt, or into an advance (pre-) declaration.",
+ use:"Fill custom fields on pre-declarations.",
+ where:"Customs Management enhancement spots in the IMG.",
+ notes:["For declarations created after goods receipt use /SAPSLL/CUSWLO_MAPCD."],
+ src:["cwl"]},
+{t:"badi",n:"/SAPSLL/CUSWLO_MAPCD",side:"GTS",area:["Customs"],
+ ti:"Worklist to customs declaration, after goods receipt",
+ d:"Moves data from goods receipt documents on the customs worklist into the customs declaration. It runs when you create the declaration manually from the worklist. Implementations use interface /SAPSLL/IF_CUSWLO_CUHD_MAP.",
+ use:"Example from SAP: set the declaration release date to the creation date of the material document.",
+ where:"Display the interface in the Class Builder (SE24) for the method signature.",
+ notes:[],src:["cwo"]},
+{t:"badi",n:"/SAPSLL/BADI_MAP_CDO",side:"GTS",area:["Customs"],
+ ti:"Map external data to customs declaration and customs shipment",
+ d:"Maps data from external applications onto customs declarations and customs shipments.",
+ use:"Integrations that create customs documents without an SAP ERP feeder.",
+ where:"IMG activity /SAPSLL/BADI_MAP_CDO, Customs Management.",
+ notes:[],src:["mapcdo"]},
+{t:"badi",n:"/SAPSLL/BADI_CHGMESS",side:"GTS",area:["Customs"],
+ ti:"Declaration-relevant items for change messages",
+ d:"Determines which document items count as relevant for a declaration when the system builds change messages.",
+ use:"Control which feeder document changes trigger a change message on an existing declaration.",
+ where:"Customs Management, package /SAPSLL/CORE_LEGAL.",
+ notes:[],src:["chg"]},
+{t:"badi",n:"/SAPSLL/ECC_INBOUND",side:"GTS",area:["Customs"],
+ ti:"EDI inbound processing",
+ d:"Enhances EDI inbound handling in Customs Management, for example for customs declaration messages from the authorities.",
+ use:"Process customer-specific message content on inbound IDocs.",
+ where:"Customs Management, package /SAPSLL/CORE_LEGAL.",
+ notes:["Related IDoc: /SAPSLL/EMC_IE801, which calls /SAPSLL/CUSTOMS_DOC_CREATE."],
+ src:["edi","e801"]},
+{t:"badi",n:"/SAPSLL/BADI_CDOC_FS",side:"GTS",area:["Compliance"],
+ ti:"Archiving check for customs documents in the feeder system",
+ d:"Checks whether a customs document may be archived in the feeder system.",
+ use:"Block archiving of feeder documents while the GTS document is still open.",
+ where:"Compliance Management, package /SAPSLL/CORE_LEGAL.",
+ notes:[],src:["cdfs"]},
+{t:"badi",n:"/SAPSLL/LCC_DOCUMENT",side:"GTS",area:["Compliance"],
+ ti:"Legal control check document",
+ d:"A community thread names method CUSTOMS_PRODUCT_MASTER_GET, where the structure CS_PRODUCT is changeable. People use it to adjust classification data on a customs document item before legal control.",
+ use:"License determination for third-party goods that carry only a description and a generic material.",
+ where:"SE18 in GTS. Test it, since the thread describes use but SAP does not document the details there.",
+ notes:["Related: BAdI /SAPSLL/CUHD_PROP exposes the full customs document including the tariff number classification table.","Class /SAPSLL/CL_CTSGEN, method MAINTAIN_OBJECT, needs the GUID of the customs tariff number."],
+ src:["lcc"]},
+{t:"badi",n:"/SAPSLL/CUHD_PROP",side:"GTS",area:["Compliance","Customs"],
+ ti:"Customs document properties",
+ d:"Mentioned in the same thread as /SAPSLL/LCC_DOCUMENT as holding all customs document information, including the classification table.",
+ use:"Read or change customs document data at creation time.",
+ where:"SE18 in GTS.",
+ notes:["Verify the method list in your release before you design around it."],
+ src:["lcc"]},
+{t:"badi",n:"/SAPSLL/SPL_CMPCT",side:"GTS",area:["Compliance"],
+ ti:"Modify the SPL comparison procedure",
+ d:"Changes the comparison procedure that standard sanctioned party list screening uses for a business partner. According to the thread, no standard BAdI changes the legal regulation determination during partner screening.",
+ use:"One partner group needs a different match threshold or comparison procedure.",
+ where:"SE18 in GTS. Define a new comparison procedure in customizing first.",
+ notes:[],src:["splc"]},
+{t:"badi",n:"/SAPSLL/ES_SPL_RESULT",side:"GTS",area:["Compliance"],
+ ti:"Modify SPL screening results",
+ d:"An enhancement for the result of SPL screening. KBA 3507899 describes a case where its breakpoint is not reached. The KBA keywords also name /SAPSLL/MODIFY_SPL_RESULT_BADI.",
+ use:"Adjust screening results before they are saved.",
+ where:"SE18 and SE19 in GTS.",
+ notes:["If it never triggers, read the KBA before you debug your own code."],
+ src:["splr"]},
+{t:"badi",n:"/SAPSLL/IF_EX_BOM_SD0BR3~API_BOM_EXPLODE",side:"ERP plug-in",area:["Compliance","Customs"],
+ ti:"BOM explosion for outbound deliveries",
+ d:"A method on interface /SAPSLL/IF_EX_BOM_SD0BR3 that explodes bills of material for deliveries. A community poster found no equivalent for invoices, so it does not run for customs documents created from a pro-forma invoice.",
+ use:"Export goods modelled as BOMs in ERP, where license determination needs the components.",
+ where:"For a document with a BOM, license determination does not run on its own. Use transaction /SAPSLL/CUHD_BOM_EXP to explode it and check the license manually.",
+ notes:["That transaction checks the license but does not determine the customs procedure."],
+ src:["bom"]},
+{t:"badi",n:"/SAPSLL/BADI_CDOC_ALQUA",side:"GTS",area:["Customs"],
+ ti:"Behaviour when changing a tariff number",
+ d:"SAP notes in a community roundup mention this BAdI in connection with changing a tariff number on a customs document.",
+ use:"Check the cited notes if tariff number changes do not carry over as you expect.",
+ where:"SE18 in GTS.",
+ notes:["The source gives a note reference only. Read the note itself."],
+ src:["note"]},
+{t:"badi",n:"/SAPSLL/BADI_CDOC_EXT_UI",side:"GTS",area:["Customs","Platform"],
+ ti:"Obsolete in the SAP GTS edition for SAP HANA",
+ d:"KBA 3671141 lists this BAdI in a case after a GTS migration to the edition for SAP HANA where a tab is missing when you process a customs declaration from menu /SAPSLL/MENU_LEGAL. The KBA marks it obsolete.",
+ use:"If a custom tab disappeared after a migration, read the KBA for the replacement.",
+ where:"Search the KBA by the BAdI name.",
+ notes:[],warn:"Obsolete",src:["ui"]},
+
+/* ---------- APIs and tools ---------- */
+{t:"api",kind:"Function module",n:"/SAPSLL/API_6800_SYNCH_MASS",side:"GTS",area:["Integration","Compliance","Customs"],
+ ti:"Create or change a GTS document from an external system",
+ d:"The standard RFC API that sends a feeder document into GTS. A single-document variant, /SAPSLL/API_6800_SYNCH, also exists. Community posts treat it as the entry point for third-party and custom feeder systems.",
+ use:"Non-SAP feeders, or replaying a document from SE37.",
+ where:"Call from the external system by RFC. Supply every mandatory parameter on each call, because GTS keeps no feeder data of its own for the document.",
+ notes:["A document created from a custom copy can lose the check traffic lights on a resend. The usual cause is that the item category or document type was not sent again. Compare the table /SAPSLL/CUIT and the data set of the first call.","If a manual call says the product is not relevant for control with a legal regulation, compare master data against what a real transfer sends. Break in /SAPSLL/CD_SD0A_R3 on the ERP side."],
+ src:["a6800","a6800c","a6800b"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/API_6850_SYNCH_MASS",side:"GTS",area:["Integration"],
+ ti:"Create or update products (materials) in GTS",
+ d:"Synchronizes product master data into GTS. A community case used it to create a generic material for third-party goods, then verified it in transaction /SAPSLL/PR_PRCONI_02 on the legal control tab.",
+ use:"Load products from a non-SAP system or create generic materials.",
+ where:"Use the logical system group that you defined in GTS, for example GRP_GTS.",
+ notes:["If the feeder still blocks a purchase order with Legal Control: Custs Prod. Mast. Required, the product also has to be known in the feeder."],
+ src:["lcc"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/API6850_PARTNER_TRANS",side:"GTS",area:["Integration","Compliance"],
+ ti:"Business partner transfer",
+ d:"Appears in KBA 2230026 as part of the partner transfer path from the plug-in. A failing transfer there raised /SAPSLL/CON_SPL_CHK019.",
+ use:"Debugging partner replication from ERP.",
+ where:"Look at change pointers and the RFC log in the feeder system as well as the GTS log.",
+ notes:[],src:["k2230026"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/CUSTOMS_DOC_CREATE",side:"GTS",area:["Customs"],
+ ti:"Create a customs declaration directly",
+ d:"Creates a customs declaration from scratch. IDoc /SAPSLL/EMC_IE801 posting calls it, and an incorrect call raises Incorrect callup of function module /SAPSLL/CUSTOMS_DOC_CREATE.",
+ use:"Programmatic declarations, for example from import messages.",
+ where:"SE37 in GTS. Hooking logic to the moment after a customs delivery document is saved is a common ask and has no single standard exit in the sources here.",
+ notes:[],src:["cdc","e801"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/CUHD_MAINTAIN_OBJECT",side:"GTS",area:["Customs"],
+ ti:"Change an existing customs document, then save",
+ d:"A community answer found two working combinations. MAINTAIN_OBJECT with /SAPSLL/CUHD_SAVE_MASS changes the document without re-triggering the license check. MAINTAIN_OBJECT with /SAPSLL/CUHD_SAVE_EXTENDED also re-triggers license assignment.",
+ use:"Edit quantity or amount on a manually created customs document from a UI app.",
+ where:"Object layer function modules in GTS.",
+ notes:["The API_6800 modules want all parameters again for a change, which is why this pair is used."],
+ src:["a6800b"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/CD_SD0A_R3",side:"ERP plug-in",area:["Integration"],
+ ti:"Plug-in function that sends a sales order to GTS",
+ d:"Runs in the feeder system when a sales order is saved or pushed. It is the place to set a breakpoint to see the exact data that goes to GTS.",
+ use:"Debugging missing or wrong data on a transferred sales order.",
+ where:"SE37 in the ERP system with the GTS plug-in (SLL_PI).",
+ notes:[],src:["a6800c"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/API_6800_TEWM_SYNCH",side:"ERP plug-in",area:["Integration","Customs"],
+ ti:"EWM to GTS transit procedure interface",
+ d:"Called by Extended Warehouse Management for GTS transit processing. If GTS is not used, a call fails with the function module does not exist, seen as error SR053 in EWM.",
+ use:"Switch off the call if you do not run GTS.",
+ where:"KBA 2684235 lists the affected EWM and ERP versions.",
+ notes:[],src:["tewm"]},
+{t:"api",kind:"Function module",n:"/SAPSLL/SPL_SCREENING_BP",side:"GTS",area:["Compliance"],
+ ti:"SPL screening for a business partner",
+ d:"Screening function named in KBA 2230026. A companion, /SAPSLL/SPL_SCREENING_DOC, screens documents.",
+ use:"Programmatic screening, or debugging screening results.",
+ where:"SE37 in GTS. Dialog and batch report names for each scenario are listed in KBA 1454104.",
+ notes:["Scenario programs follow patterns such as /SAPSLL/SPL_CHSA1LO for logistics partners and /SAPSLL/SPL_CHSB2LO for employees."],
+ src:["k2230026","splsw"]},
+{t:"api",kind:"Class",n:"/SAPSLL/CL_CTSGEN=>MAINTAIN_OBJECT",side:"GTS",area:["Customs"],
+ ti:"Maintain classification (customs tariff number) objects",
+ d:"Class method that a community thread used to update classification data on a customs document item.",
+ use:"Set classification on generic third-party materials for license determination.",
+ where:"It needs the GUID of the customs tariff number.",
+ notes:[],src:["lcc"]},
+{t:"api",kind:"Report",n:"/SAPSLL/SPL_CREATE_SEARCHTADRC",side:"GTS",area:["Compliance"],
+ ti:"Build the comparison index for business partners",
+ d:"Generates comparison terms from business partner addresses. Its sibling /SAPSLL/SPL_CREATE_SEARCHTERMS builds the index for sanctioned party list entries. Both can run online as transactions /SAPSLL/SPL_STBP (partners) and /SAPSLL/SPL_ST01 (lists).",
+ use:"Rebuild the index after loading a new list or new partners.",
+ where:"Run as a background job after every list update.",
+ notes:["SAP's example: with a 50 percent name match in delivery customizing, MOTOMARKET and CALIFORNIA compare by overlapping character groups."],
+ src:["spl"]},
+{t:"api",kind:"Report",n:"/SAPSLL/SPL_RESET",side:"GTS",area:["Compliance"],
+ ti:"Reset the SPL buffer",
+ d:"Named in KBA 3721663, where business partners were not screened against a newly added legal regulation. The KBA also lists buffer reset, block release, threshold and audit trail.",
+ use:"After adding a legal regulation for SPL screening.",
+ where:"Read the KBA for the full sequence before running it in production.",
+ notes:[],src:["splreset"]},
+{t:"api",kind:"T-code",n:"/SAPSLL/MENU_LEGAL",side:"GTS",area:["Platform"],
+ ti:"GTS area menu",
+ d:"The main menu for Compliance, Customs and Risk functions in GTS. Documents live at paths such as SAP Compliance Management, Legal Controls - Export, Embargo, Release Locked Documents.",
+ use:"Navigation in classic GUI.",where:"Plug-in menu in ERP: /SAPSLL/MENU_LEGALR3.",notes:[],src:["sap"]},
+{t:"api",kind:"T-code",n:"/SAPSLL/PR_PRCONI_02",side:"GTS",area:["Compliance"],
+ ti:"Product check for legal control",
+ d:"Displays the product and its legal control data. Used to confirm a transferred or created product.",
+ use:"Verify a material after /SAPSLL/API_6850_SYNCH_MASS.",where:"Legal control tab.",notes:["Related: /SAPSLL/PR_DISTR_SG transfers products for special customs procedures."],src:["lcc","k2814018"]},
+{t:"api",kind:"T-code",n:"/SAPSLL/CUHD_BOM_EXP",side:"GTS",area:["Customs","Compliance"],
+ ti:"Explode a BOM on a customs document",
+ d:"Manually explodes a BOM on a customs document and runs a license check.",
+ use:"Documents that contain BOMs where license determination did not run.",where:"It does not determine the customs procedure.",notes:[],src:["bom"]},
+{t:"api",kind:"T-code",n:"/SAPSLL/SPL_BLBPLO",side:"GTS",area:["Compliance"],
+ ti:"Blocked business partners (logistics)",
+ d:"One of a family of reports for blocked partners. Variants cover general, financial accounting (SPL_BLBPFI), employees (SPL_BLBPHR) and applicants (SPL_BLBPHRA). Positive list reports use SPL_POSBP* and negative lists SPL_NEGBP*.",
+ use:"Review and release SPL blocks by partner role.",where:"The partner role comes from the activation setting in /SAPSLL/V_TPABP.",notes:[],src:["splpos","k1461694"]},
+
+/* ---------- Configuration ---------- */
+{t:"cfg",n:"SPRO > SAP GTS > General Settings > Legal Regulations",side:"GTS",area:["Compliance","Customs","Preference"],
+ ti:"Define and activate legal regulations",
+ d:"Legal regulations are the central control object. The path has five core steps: Define Country Group, Assign Countries to Country Group, Legal Regulation, Activate Legal Regulations at Country/Country Group Level, and Define Determination Procedure for Active Legal Regulations.",
+ use:"Start here for any new embargo, license, SPL, customs or preference country setup.",
+ where:"Legal code types: 00 Foreign Trade Laws (AWV, EAR), 01 Customs Processing, 03 Prohibition and Restitution, 06 Preference Law, 07 Transit Processing, 08 Restitution, 09 Letter of Credit, 10 External Application, 99 Others. The code decides in which application area a regulation appears.",
+ notes:["SAP's delivered regulations are templates. Copy them into your own namespace and adapt."],
+ src:["legal"]},
+{t:"cfg",n:"SPRO > SAP GTS > SAP Customs Management > Customs Processing > Activate Legal Regulations",side:"GTS",area:["Customs"],
+ ti:"Activate legal regulations for customs",
+ d:"Customs Management does not use country groups. Determination works only at the country of departure or country of destination, so its two determination procedures hold only strategy ALRG01 (Determine Legal Regulation at Country Level).",
+ use:"Enable a new country for customs processing or pre-declarations.",
+ where:"Also review Control Settings for the Customs Processing service, in the same node.",
+ notes:["Customs Management has two application areas: customs processing and transit/presentation."],
+ src:["custlr"]},
+{t:"cfg",n:"SPRO > SAP GTS > Compliance Management > Sanctioned Party List Screening > Activate Business Partner at Business Partner Function Level",side:"GTS",area:["Compliance"],
+ ti:"SPL screening mode per partner function",
+ d:"Defines which partners are screened and when. A second node, Activation for Sanctioned Party List Screening, sets the SPL Screening Time per item category.",
+ use:"Decide between synchronous and background screening and which partner roles count.",
+ where:"A match blocks the partner, and replicas of feeder documents that contain a blocked partner are blocked too. A partner already blocked blocks all new documents automatically.",
+ notes:["If you add a legal regulation later, partners may need to be screened again. See /SAPSLL/SPL_RESET."],
+ src:["spl","splreset"]},
+{t:"cfg",n:"SPRO > SAP GTS > System Communication",side:"GTS",area:["Integration"],
+ ti:"Logical systems, RFC and groups of logical systems",
+ d:"Steps: Define Logical System, Assign Logical System (to the client, also via SCC4), Define RFC Destination, Define Group of Logical System, and Assign the Logical System to Group of Logical System. Repeat the equivalent on the feeder side.",
+ use:"First setup of a feeder system.",
+ where:"BD54 also defines logical systems. Example names in the source: feeder FED100, GTS GTS500, groups GTSFEDGRP and GTSGTSGRP.",
+ notes:["Master data transfer uses ALE and transactions use RFC. With several feeders, check master data overlap and consider a separate group of logical systems for each."],
+ src:["syscom","plug"]},
+{t:"cfg",n:"SPRO > Sales and Distribution > Foreign Trade/Customs > SAP Global Trade Services - Plug-In > Control Data for Transfer to SAP GTS > Configure Control Settings for Document Transfer",side:"ERP plug-in",area:["Integration","Compliance","Customs","Preference"],
+ ti:"Which documents go to GTS and for which services",
+ d:"Per document type, choose the services to call (Compliance, Customs, Risk) and whether a dialog tells the user the document is blocked. For preference, select Call Up SAP Risk Management Services plus Set Preference Indicator in Feeder System and Check Configuration Materials.",
+ use:"Documents do not arrive in GTS, or arrive without the checks you expect.",
+ where:"In S/4HANA the path is under Integration with Other SAP Components > Integration with Governance, Risk and Compliance > SAP Global Trade Services. Table /SAPSLL/V_TLER3B holds the document types.",
+ notes:["KBA 1460262: the initial manual transfer does not check document types against this table."],
+ src:["plug2","plug","pref","k1460262"]},
+{t:"cfg",n:"Preference: BOM transfer and vendor declarations",side:"ERP plug-in",area:["Preference"],
+ ti:"Preference processing setup",
+ d:"A GTS Risk Management implementation needs Compliance and Customs implemented first. Steps: feeder communication (ALE and RFC), control settings for documents, BOM transfer settings, and the worklist for vendor-based long-term vendor declarations in the plug-in under Sales and Distribution.",
+ use:"Preference determination and long-term supplier declaration management.",
+ where:"Plug-in IMG: Preference: Define Worklist for Vendor-Based Long-Term Vendor Declarations.",
+ notes:[],src:["pref"]},
+{t:"cfg",n:"Numbering schemes and legal regulations",side:"GTS",area:["Customs","Compliance"],
+ ti:"Link commodity code numbering schemes to regulations",
+ d:"Assigns numbering schemes to the legal regulations of each application area, such as legal control, import and export processing and excise duty monitoring. Related: Define and Assign PGA Relevance Codes.",
+ use:"Tariff number lookups return nothing for a regulation.",where:"SAP PRESS walkthrough of GTS customizing.",notes:[],
+ src:[]},
+{t:"cfg",n:"Doc type and item category mapping: /SAPSLL/TLEBGS and /SAPSLL/TLEPGS",side:"GTS",area:["Integration","Compliance"],
+ ti:"Map feeder document types to GTS",
+ d:"If the SD0C or any other document type is not maintained here, the transfer fails with Legal Control: Doc Type Mapping not Maintained. The mapping then decides which checks an item receives.",
+ use:"New feeder document type added, or an order type that was never in scope.",
+ where:"Maintain both tables on the GTS side.",
+ notes:["Item category also drives the compliance checks, so a missing category produces no traffic lights."],
+ src:["k2171810","k2147203"]},
+
+/* ---------- Errors ---------- */
+{t:"err",n:"/SAPSLL/PLUGINR3 006",side:"ERP plug-in",area:["Integration"],
+ ti:"Legal Control: Doc Type Mapping not Maintained",
+ d:"A billing document or other type is saved but does not transfer, or a manual push fails with this message.",
+ use:"Add the document type in /SAPSLL/TLEBGS and /SAPSLL/TLEPGS on the GTS side.",
+ where:"Then retry the transfer.",notes:[],src:["k2171810","k2147203"]},
+{t:"err",n:"/SAPSLL/CON_CORE 109",side:"GTS",area:["Compliance"],
+ ti:"No import/export license types",
+ d:"License type is not determined for a customs document even though you changed customizing for a custom legal regulation.",
+ use:"Check the determination procedure, the country and country group assignments and the activation of the regulation.",
+ where:"A related search hit mentions determination procedure CD08.",notes:[],src:["k2492769"]},
+{t:"err",n:"/SAPSLL/CON_CORE 141",side:"GTS",area:["Compliance"],
+ ti:"Product not fully classified for the legal regulation",
+ d:"Also seen with 138, 157, 159 and 167, together with the REL_POINT_IN_TIME_TS relevant document date and check date. KBA 1638607 covers no check date, invalid embargo block and the items not transferred.",
+ use:"Classify the product for the regulation, then recheck the dates on the document.",
+ where:"Plug-in user exit SLL_LEG_CDPIR3_002 and API structure GS_API6800 appear in the keywords.",notes:[],src:["k1638607"]},
+{t:"err",n:"/SAPSLL/CON_CORE 054",side:"GTS",area:["Compliance"],
+ ti:"Item is not relevant for checking in a blocked document item",
+ d:"A delivery shows a legal control block but can still be post goods issued, or a blocked order cannot be unblocked. Recheck results look inconsistent for completed items.",
+ use:"Read the KBA for completed-document recheck behaviour.",where:"Reports /SAPSLL/BL_DOCS_EXP and /SAPSLL/BL_DOCS_IMP list blocked documents.",notes:[],src:["k2436283"]},
+{t:"err",n:"/SAPSLL/CON_SPL_CHK008",side:"GTS",area:["Compliance"],
+ ti:"Unable to find an active legal regulation",
+ d:"The regulation exists but the document check log says none is active.",
+ use:"Activate it at country or country group level and confirm the determination strategy.",where:"See the Legal Regulations configuration entry.",notes:[],src:["k3638572"]},
+{t:"err",n:"/SAPSLL/CON_SPL_CHK019",side:"GTS",area:["Compliance"],
+ ti:"No control data defined for sanctioned party list screening",
+ d:"A business partner change fails to replicate to GTS.",
+ use:"Maintain the SPL control data, then retry from the feeder's change pointers.",where:"Check the RFC log on both sides.",notes:[],src:["k2230026"]},
+{t:"err",n:"/SAPSLL/CON_SPL_CHK106",side:"GTS",area:["Compliance"],
+ ti:"SPL screening could not be performed in /SAPSLL/SPL_CHSO3",
+ d:"Raised in offline screening with an external address.",
+ use:"See the KBA for address mapping function /SAPSLL/LEG_CMP_ADDRESS_MAP.",where:"",notes:[],src:["k3056695"]},
+{t:"err",n:"/SAPSLL/CORE_PRODUCT 523",side:"GTS",area:["Integration"],
+ ti:"RFC connection to logical system is not defined",
+ d:"Seen when transferring products for special customs procedures with /SAPSLL/PR_DISTR_SG.",
+ use:"Define the RFC destination for the logical system in the group of logical systems.",where:"See the System Communication entry.",notes:[],src:["k2814018"]},
+{t:"err",n:"/SAPSLL/API_INBOUND 023",side:"GTS",area:["Integration","Customs"],
+ ti:"Cannot determine customs document type for activity sequence",
+ d:"Appears with long text of /SAPSLL/CORE_LEG625. Keywords point to the legal regulation and partner determination.",
+ use:"Check the legal regulation customizing for the country and the partner roles passed in.",where:"",notes:[],src:["k2209363"]}
+];
+
+/* ---------- state and helpers ---------- */
+var TABS=[["all","All"],["badi","BADIs"],["api","APIs and tools"],["cfg","Configuration"],["err","Errors"],["ask","Ask Claude"]];
+var st={tab:"all",area:null,q:""};var noAsk=false;
+var $=function(id){return document.getElementById(id)};
+function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==="class")e.className=attrs[k];else if(k==="text")e.textContent=attrs[k];else e.setAttribute(k,attrs[k])}
+  (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+var KIND={badi:"BAdI",api:"API / tool",cfg:"Config",err:"Message"};
+
+function haystack(e){return (e.n+" "+e.ti+" "+e.d+" "+(e.use||"")+" "+(e.where||"")+" "+(e.notes||[]).join(" ")+" "+(e.kind||"")+" "+e.area.join(" ")).toLowerCase()}
+DATA.forEach(function(e){e._h=haystack(e)});
+function score(e,terms){var s=0,n=e.n.toLowerCase(),t=e.ti.toLowerCase();
+  for(var i=0;i<terms.length;i++){var w=terms[i];
+    if(n.indexOf(w)>=0)s+=10;else if(t.indexOf(w)>=0)s+=5;else if(e._h.indexOf(w)>=0)s+=1;else return -1}
+  return s}
+function results(){
+  var terms=st.q.toLowerCase().split(/\s+/).filter(Boolean);
+  var out=[];
+  DATA.forEach(function(e,i){
+    if(st.tab!=="all"&&e.t!==st.tab)return;
+    if(st.area&&e.area.indexOf(st.area)<0)return;
+    var s=terms.length?score(e,terms):0; if(s<0)return; out.push({e:e,s:s,i:i})});
+  out.sort(function(a,b){return b.s-a.s||a.i-b.i});
+  return out.map(function(x){return x.e})}
+function counts(){var c={all:0};DATA.forEach(function(e){c[e.t]=(c[e.t]||0)+1;c.all++});return c}
+
+function copyText(txt,btn){
+  var done=function(ok){var o=btn.textContent;btn.textContent=ok?"Copied":"Select text to copy";setTimeout(function(){btn.textContent=o},1400)};
+  try{navigator.clipboard.writeText(txt).then(function(){done(true)},function(){fallback()})}catch(_){fallback()}
+  function fallback(){var r=document.createRange();var el=btn.closest("details").querySelector(".nm");r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r);done(false)}
+}
+function section(title,node){return h("div",null,[h("h4",{text:title}),node])}
+function renderRow(e){
+  var tags=[h("span",{class:"tag",text:e.kind||KIND[e.t]}),h("span",{class:"tag side",text:e.side})];
+  if(e.warn)tags.push(h("span",{class:"tag warn",text:e.warn}));
+  e.area.forEach(function(a){tags.push(h("span",{class:"tag",text:a}))});
+  var sum=h("summary",null,[h("span",{class:"nm",text:e.n}),h("span",{class:"ti",text:e.ti}),h("span",{class:"tags"},tags)]);
+  var body=h("div",{class:"detail"});
+  body.appendChild(section("What it does",h("p",{text:e.d})));
+  if(e.use)body.appendChild(section(e.t==="err"?"What to check":"When you reach for it",h("p",{text:e.use})));
+  if(e.where)body.appendChild(section("Where and how",h("p",{text:e.where})));
+  if(e.notes&&e.notes.length)body.appendChild(section("Notes",h("ul",null,e.notes.map(function(n){return h("li",{text:n})}))));
+  var acts=h("div",{class:"acts"});
+  var cp=h("button",{class:"btn",type:"button",text:"Copy name"});cp.addEventListener("click",function(ev){ev.preventDefault();copyText(e.n,cp)});acts.appendChild(cp);
+  if(!noAsk){var ask=h("button",{class:"btn",type:"button",text:"Ask Claude about this"});ask.addEventListener("click",function(){setTab("ask");$("prompt").value="Explain "+e.n+" ("+e.ti+") in practice: when to use it, how to implement or configure it, and the common pitfalls.";$("prompt").focus()});acts.appendChild(ask)}
+  body.appendChild(acts);
+  var links=(e.src||[]).map(function(k){var s=S[k];return s?h("a",{href:s.u,target:"_blank",rel:"noopener noreferrer",text:s.l}):null}).filter(Boolean);
+  if(links.length)body.appendChild(h("div",{class:"src"},links));
+  var row=h("details",{class:"row"},[sum,body]);return row}
+
+function renderTabs(){var c=counts(),box=$("tabs");box.textContent="";
+  TABS.forEach(function(t){var b=h("button",{class:"tab",role:"tab",type:"button","aria-selected":String(st.tab===t[0])},[t[1]]);
+    if(t[0]!=="ask")b.appendChild(h("span",{class:"n",text:String(c[t[0]]||0)}));
+    b.addEventListener("click",function(){setTab(t[0])});box.appendChild(b)})}
+function renderChips(){var box=$("chips");box.textContent="";box.hidden=st.tab==="ask";
+  var all=h("button",{class:"chip",type:"button","aria-pressed":String(!st.area),text:"All areas"});all.addEventListener("click",function(){st.area=null;render()});box.appendChild(all);
+  AREAS.forEach(function(a){var b=h("button",{class:"chip",type:"button","aria-pressed":String(st.area===a),text:a});b.addEventListener("click",function(){st.area=st.area===a?null:a;render()});box.appendChild(b)})}
+function render(){
+  renderTabs();renderChips();
+  var ask=st.tab==="ask";$("ask").hidden=!ask;$("list").hidden=ask;$("meta").hidden=ask;
+  if(ask){return}
+  var r=results(),list=$("list");list.textContent="";
+  $("meta").textContent=r.length+" "+(r.length===1?"entry":"entries")+(st.q?" for \u201C"+st.q+"\u201D":"");
+  if(!r.length){list.appendChild(h("div",{class:"empty"},[h("p",{text:"Nothing in the desk matches that.",style:"margin:0 0 10px"}),(function(){if(noAsk)return null;var b=h("button",{class:"btn primary",type:"button",text:"Ask Claude instead"});b.addEventListener("click",function(){setTab("ask");$("prompt").value=st.q;$("prompt").focus()});return b})()]));return}
+  var frag=document.createDocumentFragment();r.forEach(function(e){frag.appendChild(renderRow(e))});list.appendChild(frag);
+  if(r.length===1)list.firstChild.open=true}
+function setTab(t){st.tab=t;render()}
+
+$("q").addEventListener("input",function(ev){st.q=ev.target.value.trim();if(st.tab==="ask")st.tab="all";render()});
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="/"&&document.activeElement.tagName!=="INPUT"&&document.activeElement.tagName!=="TEXTAREA"){ev.preventDefault();$("q").focus()}});
+
+/* ---------- Ask Claude ---------- */
+var sample=null,turns=[],ctl=null;
+var SUGG=["Which BAdIs do I use to add a custom field from the delivery to the GTS customs document?",
+ "Walk me through configuring a new legal regulation for export license control.",
+ "A billing document does not reach GTS. What do I check in order?",
+ "How do I create a customs declaration from a non-SAP system?"];
+SUGG.forEach(function(s){var b=h("button",{class:"chip",type:"button",text:s});b.addEventListener("click",function(){$("prompt").value=s;$("prompt").focus()});$("sugg").appendChild(b)});
+
+function catalog(){return DATA.map(function(e){return e.n+" | "+(e.kind||KIND[e.t])+" | "+e.side+" | "+e.ti}).join("\n")}
+var RULES="You are a senior SAP Global Trade Services (GTS) consultant and ABAP developer answering inside a reference tool. Cover compliance management (embargo, sanctioned party list screening, legal control), customs management, preference management, and the ERP plug-in (SLL_PI). Give exact object names (BAdIs, function modules, classes, tables, transaction codes) and full SPRO paths where you know them, and say which side each lives on (GTS system or ERP feeder). GTS has few classic BAPIs; its integration surface is mostly RFC-enabled function modules named /SAPSLL/API_*, so say so when a person asks for a BAPI and name the closest API. If you are not sure an object exists in a release, say so plainly and tell the person how to confirm it (SE18, SE37, SE80, SPRO search). Never invent object names or message numbers. Keep answers practical and compact, with numbered steps for procedures. The tool already holds these catalogued objects, which you can refer to:\n\n"+catalog();
+
+function addMsg(role,text){var m=h("div",{class:"msg "+(role==="user"?"you":"")},[h("span",{class:"who",text:role==="user"?"You":"Claude"})]);var body=document.createElement("span");body.textContent=text;m.appendChild(body);$("log").appendChild(m);return body}
+function errCopy(c){return {not_granted:"Claude access was declined for this page, so questions are off. Reload to be asked again.",rate_limited:"Too many questions in a short time, or you reached your usage limit. Try again later.",session_expired:"Your session expired. Sign in again.",upstream_error:"The connection dropped. Send the question again.",refused:"Claude declined that input. Reword the question.",prompt_too_large:"The conversation is too long. Clear it and start again.",sampling_disabled:"Claude is not available for this account."}[c]||"Something went wrong. Try again."}
+
+async function send(){
+  var q=$("prompt").value.trim();if(!q||!sample)return;
+  $("prompt").value="";addMsg("user",q);turns.push({role:"user",content:q});
+  var body=addMsg("assistant","Thinking...");
+  $("send").disabled=true;$("stop").hidden=false;$("askstatus").textContent="";
+  ctl=new AbortController();
+  try{
+    var useWeb=$("web").checked&&!$("webwrap").hidden;
+    var opts={cache:false,signal:ctl.signal,onText:function(u){body.textContent=u.text}};
+    if(useWeb)opts.webSearch=true;
+    var input=[{role:"user",content:RULES}].concat(turns.slice(-10));
+    var res=await sample(input,opts);
+    turns.push({role:"assistant",content:res.text});
+    body.textContent=res.text;
+    if(res.truncated)$("askstatus").textContent="The answer was cut short. Ask for one part at a time.";
+    if(res.sources&&res.sources.length){var srcs=h("div",{class:"src",style:"margin-top:8px"});res.sources.slice(0,6).forEach(function(s){if(/^https?:\/\//.test(s.url))srcs.appendChild(h("a",{href:s.url,target:"_blank",rel:"noopener noreferrer",text:s.title||s.url}))});body.parentNode.appendChild(srcs)}
+  }catch(e){
+    var partial=e&&e.text;
+    if(partial){body.textContent=partial;turns.push({role:"assistant",content:partial})}else{turns.pop();body.parentNode.remove()}
+    if(!e||e.code!=="cancelled")$("askstatus").textContent=errCopy(e&&e.code);
+    if(e&&(e.code==="not_granted"||e.code==="sampling_disabled"))$("send").hidden=true;
+  }finally{$("send").disabled=false;$("stop").hidden=true;ctl=null}
+}
+$("send").addEventListener("click",send);
+$("prompt").addEventListener("keydown",function(ev){if(ev.key==="Enter"&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();send()}});
+$("stop").addEventListener("click",function(){if(ctl)ctl.abort()});
+$("clear").addEventListener("click",function(){if(ctl)ctl.abort();turns=[];$("log").textContent="";$("askstatus").textContent=""});
+
+render();
+
+function hideAsk(){noAsk=true;TABS=TABS.filter(function(t){return t[0]!=="ask"});if(st.tab==="ask")st.tab="all";render()}
+(async function(){
+  var c=window.claude;
+  if(!c||!c.use)return hideAsk();
+  try{sample=await c.use("sample")}catch(_){sample=null}
+  if(!sample)return hideAsk();
+  try{var lim=await sample.limits();if(lim&&lim.webSearch)$("webwrap").hidden=false}catch(_){}
+})();
+})();
+</script>
+
+</body>
+</html>
