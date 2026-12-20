@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GTS implementation guide</title>
+<meta name="claude:search" content="Interactive guide for implementing and configuring SAP Global Trade Services (GTS, edition for SAP HANA). Scope your project, follow SAP Activate phases, work through configuration steps for compliance, customs, preference and Intrastat with progress tracking, then run test scenarios and a go-live checklist. Similar to an SAP GTS project checklist or implementation roadmap.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: a working console. Header with live progress, tab bar, then one view at a time.
+   Config view = module rail + step list. Tokens below drive everything. */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface-2:#EAEFF3; --ink:#14202B; --muted:#5A6978; --line:#D8E0E7;
+  --accent:#0B6E6A; --accent-ink:#FFFFFF; --accent-soft:#DAEFED;
+  --warn:#8F5400; --warn-soft:#FAEED6; --ok:#1E7A3C; --bad:#B3261E;
+  --font-display:"Space Grotesk","IBM Plex Sans",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1620; --surface:#16212C; --surface-2:#1D2A37; --ink:#E5ECF2; --muted:#9BAAB8; --line:#2A3A49;
+    --accent:#4FC3BB; --accent-ink:#06201E; --accent-soft:#12332F;
+    --warn:#E8B766; --warn-soft:#33290F; --ok:#62CC83; --bad:#F2877F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1620; --surface:#16212C; --surface-2:#1D2A37; --ink:#E5ECF2; --muted:#9BAAB8; --line:#2A3A49;
+  --accent:#4FC3BB; --accent-ink:#06201E; --accent-soft:#12332F;
+  --warn:#E8B766; --warn-soft:#33290F; --ok:#62CC83; --bad:#F2877F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);line-height:1.2;margin:0;text-wrap:balance}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.mono{font-family:var(--font-mono);font-size:.82em}
+
+header.top{padding-top:28px;display:grid;gap:18px}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.brand h1{font-size:1.65rem;font-weight:700;letter-spacing:-.01em}
+.brand .tag{font-family:var(--font-mono);font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.lede{color:var(--muted);max-width:68ch}
+.meter{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;max-width:560px}
+.bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.meter b{font-family:var(--font-mono);font-weight:500;font-size:.85rem}
+.meter small{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:22px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav.tabs a{flex:0 0 auto;padding:10px 14px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+nav.tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+nav.tabs a:hover{color:var(--ink)}
+nav.tabs .n{font-family:var(--font-mono);font-size:.72rem;margin-left:6px;color:var(--muted)}
+
+main{padding-top:24px}
+.view h2{font-size:1.25rem;margin-bottom:6px}
+.view .sub{color:var(--muted);margin-bottom:20px;max-width:70ch}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.field{display:grid;gap:8px;margin-bottom:18px}
+.field:last-child{margin-bottom:0}
+.field>.lbl{font-weight:600;font-size:.9rem}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.opt span{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:.88rem}
+.opt input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.opt input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:.82rem}
+
+.flag{border-left:3px solid var(--warn);background:var(--warn-soft);padding:10px 12px;border-radius:0 6px 6px 0;font-size:.9rem;margin-bottom:10px}
+.flag b{display:block;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--warn);margin-bottom:2px}
+.flag.info{border-color:var(--accent);background:var(--accent-soft)}
+.flag.info b{color:var(--accent)}
+.ws{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.ws:last-child{border:0}
+.ws .mono{color:var(--muted);white-space:nowrap}
+.ws.off{color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--surface);padding:7px 14px;border-radius:7px;font-weight:500;font-size:.88rem}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--bad)}
+
+/* Phases */
+.phases{display:grid;gap:12px}
+.phase{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.phase h3{font-size:1.05rem}
+.phase .k{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:4px}
+.phase ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.phase .exit{margin-top:10px;font-size:.85rem;color:var(--muted)}
+.phase .exit b{color:var(--ink);font-weight:600}
+
+/* Config */
+.cfg{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:start}
+.rail{display:grid;gap:4px;position:sticky;top:12px}
+.rail button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:left;padding:9px 12px;border:1px solid transparent;border-radius:8px;background:none}
+.rail button:hover{background:var(--surface-2)}
+.rail button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
+.rail .mono{color:var(--muted)}
+.rail .off{opacity:.55}
+.rail small{display:block;color:var(--muted);font-size:.75rem}
+.modhead{margin-bottom:14px}
+.modhead h2{margin-bottom:4px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}
+.tools label{display:flex;gap:6px;align-items:center;font-size:.88rem;color:var(--muted)}
+.steps{display:grid;gap:8px}
+.step{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.step.done{background:var(--surface-2)}
+.step.done summary .t{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+input[type=checkbox].ck{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
+.step summary{cursor:pointer;list-style:none;display:grid;gap:3px}
+.step summary::-webkit-details-marker{display:none}
+.step summary .t{font-weight:600}
+.step summary .w{font-family:var(--font-mono);font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}
+.step .body{padding-top:10px;display:grid;gap:10px;font-size:.92rem}
+.step .body h4{margin:0 0 2px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-family:var(--font-mono);font-weight:500}
+.step .body p{max-width:70ch}
+ol.how{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:8px;max-width:74ch}
+ol.how li{counter-increment:s;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px}
+ol.how li::before{content:counter(s);font-family:var(--font-mono);font-size:.75rem;font-weight:500;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);margin-top:1px}
+
+figure.snap{margin:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;max-width:640px}
+.snaphead{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--surface-2);border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:.76rem;color:var(--muted)}
+.snaphead i{width:8px;height:8px;border-radius:50%;background:var(--line);flex:0 0 auto}
+.snaphead span{margin-left:6px;min-width:0;overflow-wrap:anywhere}
+dl.kv{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);margin:0;font-size:.86rem}
+dl.kv dt,dl.kv dd{margin:0;padding:6px 12px;border-bottom:1px solid var(--line)}
+dl.kv dt{color:var(--muted);white-space:nowrap}
+dl.kv dd{font-family:var(--font-mono);font-size:.82rem;overflow-wrap:anywhere}
+dl.kv dt:nth-last-of-type(1),dl.kv dd:last-of-type{border-bottom:0}
+.tw{overflow-x:auto}
+.snap table{border-collapse:collapse;width:100%;font-size:.84rem}
+.snap th{text-align:left;font-weight:500;color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.snap td{padding:6px 12px;border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:.8rem;font-variant-numeric:tabular-nums}
+.snap tr:last-child td{border-bottom:0}
+.snap td.bad{color:var(--bad);font-weight:500}
+.snap td.warnc{color:var(--warn);font-weight:500}
+figcaption{padding:6px 12px;border-top:1px solid var(--line);font-size:.74rem;color:var(--muted);background:var(--surface-2)}
+
+/* Tests / golive */
+.group{margin-bottom:22px}
+.group>h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-family:var(--font-mono);font-weight:500;margin-bottom:8px}
+.risks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:8px}
+.risk{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.risk h3{font-size:.98rem;margin-bottom:4px}
+.risk p{font-size:.88rem;color:var(--muted)}
+.pill{display:inline-block;font-family:var(--font-mono);font-size:.7rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-right:6px;vertical-align:1px}
+.pill.high{color:var(--bad);border-color:var(--bad)}
+.pill.med{color:var(--warn);border-color:var(--warn)}
+textarea.out{width:100%;min-height:160px;font-family:var(--font-mono);font-size:.8rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+.foot{margin-top:36px;color:var(--muted);font-size:.8rem;max-width:80ch}
+
+@media (max-width:760px){
+  .grid2,.phase,.cfg{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}
+  .rail button{flex:0 0 auto;grid-template-columns:auto auto;border-color:var(--line);background:var(--surface)}
+  .rail small{display:none}
+  .brand h1{font-size:1.4rem}
+}
+@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand"><h1>GTS implementation guide</h1><span class="tag">SAP Global Trade Services · edition for SAP HANA</span></div>
+  <p class="lede">Scope the project, follow the SAP Activate phases, work through the configuration steps module by module, then test and cut over. Progress saves in this browser.</p>
+  <div class="meter" aria-live="polite">
+    <div class="bar"><i id="barFill"></i></div><b id="barNum">0%</b>
+    <small id="barTxt"></small>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Sections" id="tabs"></nav>
+
+<main>
+  <section class="view" id="v-scope" hidden></section>
+  <section class="view" id="v-phases" hidden></section>
+  <section class="view" id="v-config" hidden></section>
+  <section class="view" id="v-tests" hidden></section>
+  <section class="view" id="v-golive" hidden></section>
+</main>
+
+<p class="foot">Menu names and IMG paths shift between releases and support packages. Treat the paths here as a map to the right area, and confirm exact node names in your own system's IMG (SPRO) and in SAP Help Portal for your release. Product status checked December 2026: GTS 11.0 left mainstream maintenance on 31 December 2025 with no extended maintenance offered, so new work targets GTS, edition for SAP HANA.</p>
+</div>
+
+<script>
+/* ---------- DATA ---------- */
+var MODULES=[
+{id:"f",name:"Foundation",core:true,sum:"Connect the feeder systems, set up organization, users and the Fiori launchpad. Everything else depends on this.",
+steps:[
+{id:"f1",t:"Connect GTS and the feeder system",w:"SM59 · BD54 · SPRO › SAP Global Trade Services › General Settings",d:"Create RFC destinations in both directions between GTS and each feeder system (S/4HANA or ECC). Define the logical systems and register each feeder in GTS with its system type. For ECC feeders, confirm the GTS integration component is installed. For S/4HANA, confirm the integration is active for your release in SAP Help Portal.",c:"RFC connection tests pass both ways. A test sales order in the feeder reaches GTS and shows in the GTS document list."},
+{id:"f2",t:"Define the organizational structure",w:"SPRO › SAP Global Trade Services › General Settings › Organizational Structure",d:"Map company codes, plants and sales or purchasing organizations to GTS legal units and locations. Decide the legal-unit level early. It drives which legal regulations, licenses and declarations apply and cannot be changed cheaply later.",c:"Every company code and plant in scope resolves to a legal unit in a GTS test run."},
+{id:"f3",t:"Map document and item types",w:"SPRO › SAP Global Trade Services › General Settings › Document Structure",d:"Map feeder document types (sales order, delivery, billing, purchase order, stock transfer) and item categories to GTS document types and item types. Decide which process steps GTS is called from: order, delivery, goods issue, invoice.",c:"Each in-scope feeder document type is accepted by GTS. Unmapped types raise a clear error, not a silent skip."},
+{id:"f4",t:"Set up authorizations and roles",w:"PFCG · SU01",d:"Build roles around real duties: classification clerk, compliance officer (releases blocked documents), customs clerk, preference specialist, display-only auditor. Keep release of blocked documents separate from document entry.",c:"A test user in each role can do their tasks and nothing else. Auditor role is read-only."},
+{id:"f5",t:"Activate SAP Fiori apps and launchpad content",w:"SPRO › SAP Fiori Launchpad · /UI2/FLP",d:"Activate ICF services and OData services for the GTS apps, assign business catalogs to roles, and group tiles by team. Test on the browsers your users actually use.",c:"Each role sees its own tiles and each tile opens without authorization or service errors."},
+{id:"f6",t:"Define number ranges and workflow",w:"SPRO › SAP Global Trade Services › General Settings",d:"Set number ranges for GTS documents and declarations, and set up work lists and workflow for blocked and exception documents so each lands with a named team.",c:"A blocked document creates a work item for the right group and can be released or rejected from it."}]},
+{id:"m",name:"Master data and classification",core:true,sum:"Products, partners and tariff codes. Most compliance findings in the first weeks after go-live trace back to this module.",
+steps:[
+{id:"m1",t:"Set up numbering schemes and tariff nomenclatures",w:"SPRO › SAP Global Trade Services › Customs Management / Compliance Management › Classification",d:"Define the numbering schemes you classify against: commodity codes per country for customs, and control-list numbering (export control list numbers) for compliance. Load the tariff structures from your content source.",c:"Commodity code lookup returns the right code, description and duty-relevant attributes for a sample from each country."},
+{id:"m2",t:"Replicate business partners",w:"GTS master data transfer · feeder BP/customer/vendor",d:"Transfer customers and vendors with name, address, country and tax numbers. Address quality here decides how well sanctioned-party screening matches later. Clean duplicates before the first load.",c:"Record counts match the feeder. Spot-check 20 partners for name and address fidelity."},
+{id:"m3",t:"Replicate products",w:"GTS master data transfer · feeder material master",d:"Transfer materials as GTS products with plant, country of origin and product group. Decide how new materials flow in (event-driven or scheduled) and how they enter the classification queue.",c:"New materials appear in GTS and in the unclassified work list within the agreed delay."},
+{id:"m4",t:"Classify products for customs and compliance",w:"GTS › Products and Classification apps",d:"Assign import and export commodity codes per country for customs, and control-list numbers for export control. Decide who classifies, who approves, and how reclassification after a tariff change is triggered. Bulk-upload an initial classification where a trusted source exists.",c:"Coverage report shows the share of in-scope products classified per country. Agree the target (for example 100% of active products shipped in the last 12 months)."},
+{id:"m5",t:"Maintain customs offices, agencies and procedures",w:"SPRO › SAP Global Trade Services › Customs Management › Basic Settings",d:"Create customs offices and partner government agencies, and load the customs procedures and codes that your declarations use.",c:"The values a customs clerk picks in a declaration match what your authority or broker accepts."}]},
+{id:"c",name:"Compliance management",sum:"Sanctioned party list screening, embargo checks and legal control (export licenses). Stops risky documents before they ship.",
+steps:[
+{id:"c1",t:"Activate legal regulations for compliance",w:"SPRO › SAP Global Trade Services › Compliance Management › Basic Settings",d:"Activate the legal regulations that apply (for example EU dual-use, US export control, local rules) and bind them to your legal units. Without an active regulation no check runs.",c:"A test document in each legal unit triggers the checks you expect, and only those."},
+{id:"c2",t:"Load sanctioned party lists",w:"GTS › Sanctioned Party Lists apps",d:"Choose a list provider, set up the regular list transfer, and decide which lists are active per legal unit. Version the lists so you can show what was screened on a given date.",c:"Latest list version loaded. Listed test parties are present."},
+{id:"c3",t:"Configure screening strategy and thresholds",w:"SPRO › … › Compliance Management › Sanctioned Party List Screening",d:"Set the match threshold, which address fields count, and which document types and partner roles are screened. Start strict, measure false positives, then tune. Write the threshold decision down for audit.",c:"Known listed names (exact, misspelled, transliterated) are blocked. A clean sample set produces an acceptable false-positive rate."},
+{id:"c4",t:"Set up embargo checks",w:"SPRO › … › Compliance Management › Embargo",d:"Define embargo rules per country and per legal regulation, with the combinations of origin, destination, goods group and partner role that apply. Decide what blocks and what only warns.",c:"A shipment to an embargoed country is blocked. A permitted one passes."},
+{id:"c5",t:"Configure legal control and license management",w:"SPRO › … › Compliance Management › Legal Control",d:"Define license types, license determination, control-list-based checks, and quantity or value monitoring. Link licenses to documents manually or by determination, and set expiry alerts.",c:"A controlled product is blocked without a license, released with a valid one, and blocked again when quantity or validity is used up."},
+{id:"c6",t:"Define block, release and escalation workflow",w:"GTS › Blocked documents work list",d:"Agree who may release which block, the evidence needed, and the escalation path. Make sure the feeder document stays blocked until release.",c:"Release by the right role frees the feeder document. A user without the release role cannot."}]},
+{id:"u",name:"Customs management",sum:"Import and export declarations, customs procedures and communication with authorities or brokers.",
+steps:[
+{id:"u1",t:"Activate legal regulations for customs",w:"SPRO › SAP Global Trade Services › Customs Management › Basic Settings",d:"Activate the customs regulations per country and legal unit, and set the tariff and duty data they use.",c:"Customs documents for each in-scope country determine the right regulation."},
+{id:"u2",t:"Maintain duty rates and tariff data",w:"GTS › Customs tariff maintenance",d:"Load commodity codes and duty rates from your content source, with validity dates, and plan the update routine for tariff changes.",c:"Duty calculation for three sample products per country matches a manual check."},
+{id:"u3",t:"Design declaration and customs document types",w:"SPRO › … › Customs Management › Customs Documents",d:"Define declaration document types, their structure, status flow and data sources. Decide what is auto-filled from feeder data and what a clerk must enter.",c:"Declarations are created from feeder documents with no manual rework for the standard case."},
+{id:"u4",t:"Connect customs authority or broker",w:"SPRO › … › Customs Management › Communication",d:"Check whether a standard interface exists for each authority you file with. Where it doesn't, plan connectivity through a broker or integration partner. Set message mapping, acknowledgments and error handling.",c:"A test declaration is sent, acknowledged and its status updates in GTS. A rejected one lands in an error queue."},
+{id:"u5",t:"Set up export and import processes",w:"SPRO › … › Customs Management › Export / Import",d:"Configure export processing (export proof, exit confirmation) and import processing (duty determination, release) as your processes require. Link goods movement events to declaration status.",c:"A full export from delivery to exit confirmation completes, and the feeder shows the confirmed status."}]},
+{id:"s",name:"Customs special procedures",sum:"Transit, customs warehousing, inward and outward processing, temporary admission, end-use and free zones. Each one suspends or reduces duty, so each needs authorizations, stock or balance tracking and a proven discharge. Included whenever Customs is in scope. Skip the procedures you do not use.",
+steps:[
+{id:"s1",t:"Set up the common special procedure framework",w:"SPRO › SAP Global Trade Services › Customs Management › Basic Settings",d:"Before any single procedure, set up what all of them share: the list of procedures you use, the authorization each one needs, validity dates, the period within which goods must be discharged, and the document types that start and end a procedure. Doing this once keeps the seven procedures below consistent.",c:"Each procedure in use has an authorization record with a validity date and a discharge period. A document cannot start a procedure without one."},
+{id:"s2",t:"Transit procedure (T1 and T2)",w:"SPRO › … › Customs Management › Transit",d:"Moves goods under customs control from an office of departure to an office of destination without paying duty on the way. Set up transit declarations, the guarantee that covers them, the electronic messages exchanged with the authority and the arrival and discharge confirmation.",c:"A transit declaration is created, accepted with a movement reference number, released, arrives, and is discharged. Guarantee use is tracked."},
+{id:"s3",t:"Customs warehousing",w:"SPRO › … › Customs Management › Customs Warehouse",d:"Goods stay in an approved warehouse with duty and import VAT suspended. Set up each warehouse, its authorization, the stock account that tracks quantity in, out and remaining, and the procedure for taking goods out, either to free circulation or to export.",c:"Stock in the GTS warehouse account equals physical stock. Taking goods out for free circulation calculates duty on the correct date and value."},
+{id:"s4",t:"Inward processing",w:"SPRO › … › Customs Management › Inward Processing",d:"Non-EU goods enter duty-free to be processed and re-exported as compensating products. Set up the authorization, the import and export of goods against it, the yield or equivalence rules, and the deadline to discharge. Late or unbalanced discharge triggers duty.",c:"Imports reduce the authorized balance, exports of compensating products discharge it at the right yield, and the open balance report agrees with the production records."},
+{id:"s5",t:"Outward processing",w:"SPRO › … › Customs Management › Outward Processing",d:"Goods leave temporarily to be processed abroad and come back as compensating products, with duty relief on the part that was exported. Set up the authorization, the export of the goods, the re-import and the calculation of the relief.",c:"Re-import of compensating products applies relief only on the value of the goods that left. Unreturned goods are flagged at the deadline."},
+{id:"s6",t:"Temporary admission",w:"SPRO › … › Customs Management › Temporary Admission",d:"Goods such as tools, samples or trade fair items come in with relief from duty for a limited time and must go back. Set up the authorization, the allowed period, the reminder before expiry and the re-export that closes the procedure.",c:"Each item has an expiry date and a reminder. Re-export closes the procedure. Items past their date appear on the overdue report."},
+{id:"s7",t:"End-use procedure",w:"SPRO › … › Customs Management › End-Use",d:"Goods get a reduced or zero duty rate because they will be used for a stated purpose, for example in aircraft. Set up the authorization, the permitted use, the booking of consumption against the authorization and the reporting the authority expects.",c:"Consumption can be booked only for a permitted use and only up to the authorized quantity. The balance and the use report agree."},
+{id:"s8",t:"Free zones and free trade zones",w:"SPRO › … › Customs Management › Free Trade Zone",d:"Goods are stored or processed inside a designated zone with duty suspended until they leave. Set up each zone, the zone stock account, the rules for entry and exit documents, and what happens at exit: export, or release into the local market with duty.",c:"Zone stock equals physical stock. Exit for the local market charges duty at the right rate, and exit for export closes the entry."},
+{id:"s9",t:"Monitor discharge and reconcile balances",w:"GTS › Customs reporting apps",d:"Every special procedure must be closed on time and in balance. Build the monitor that shows open procedures, items due soon and items overdue, and a monthly reconciliation of GTS balances to physical stock and production records. Name an owner who acts on it.",c:"The monitor lists every open procedure with its due date. A month-end reconciliation matches physical stock and has no unexplained difference."}]},
+{id:"p",name:"Preference management",sum:"Free trade agreement eligibility, preference calculation and supplier and customer declarations. This is where duty savings come from.",
+steps:[
+{id:"p1",t:"Map agreements and rules of origin",w:"SPRO › SAP Global Trade Services › Preference Management › Basic Settings",d:"Create the agreements you use with their member countries, validity and rules of origin (for example change of tariff heading, value content, specific processes). Get the rules signed off by your trade lawyer or customs specialist.",c:"Each agreement and rule maps to the legal text. Reviewer sign-off recorded."},
+{id:"p2",t:"Transfer bills of material and cost data",w:"Feeder BOM and cost transfer",d:"Preference determination for finished goods needs component origin, tariff codes and values. Decide the BOM level, which cost value feeds value-content rules, and how often it refreshes.",c:"Multi-level BOM for a sample product arrives with components, origin and values."},
+{id:"p3",t:"Configure vendor declarations",w:"GTS › Vendor Declarations apps",d:"Set up requesting, receiving and validating long-term supplier declarations, reminders for expiring ones, and the link to the products they cover.",c:"A requested declaration is received, validated and then used in a preference calculation."},
+{id:"p4",t:"Run preference determination",w:"GTS › Preference Determination",d:"Set up batch and on-demand determination, treatment of non-qualifying products, and result storage. Compare results to a trusted calculation for a sample set before trusting the output.",c:"Qualifying and non-qualifying test products are determined correctly, with traceable reasons."},
+{id:"p5",t:"Issue customer declarations and origin proofs",w:"GTS › Customer Declarations apps",d:"Configure the creation, output and re-issue of customer-facing declarations, and how a change in eligibility triggers re-issue.",c:"Declarations print or transmit in the correct layout. A change in eligibility re-issues them."}]},
+{id:"i",name:"Intrastat",sum:"EU statistical reporting for goods movements between member states. In scope only if you ship within the EU.",
+steps:[
+{id:"i1",t:"Activate Intrastat legal regulation",w:"SPRO › SAP Global Trade Services › Intrastat",d:"Activate Intrastat for each reporting country and legal unit, and set reporting thresholds and periods.",c:"Each reporting legal unit shows an active regulation and period."},
+{id:"i2",t:"Map transaction types and data sources",w:"SPRO › … › Intrastat › Basic Settings",d:"Map nature of transaction, mode and delivery terms, and decide where weight, value and partner VAT number come from.",c:"A sample month of movements produces complete lines with no missing mandatory fields."},
+{id:"i3",t:"Produce and file the declaration",w:"GTS › Intrastat apps",d:"Create the periodic declaration, review exceptions, and produce the file in the format your national authority expects.",c:"Test file accepted by the authority's validation tool, or by your tax adviser."}]},
+{id:"o",name:"Operations and reporting",core:true,sum:"The jobs, monitoring and reports that keep GTS running after go-live.",
+steps:[
+{id:"o1",t:"Schedule background jobs",w:"SM36 · SM37",d:"Schedule master data transfers, list updates, preference runs, declaration status polling and housekeeping. Name each job's owner and the alert path.",c:"A failed job raises an alert to a person, not a mailbox nobody reads."},
+{id:"o2",t:"Set up error and message monitoring",w:"SLG1 · GTS monitoring apps",d:"Define who watches the integration error queue and the application log, how fast they must act, and how documents stuck between GTS and the feeder are reprocessed.",c:"An induced integration error is seen, owned and cleared within the agreed time."},
+{id:"o3",t:"Build the operational reports",w:"GTS reporting apps · embedded analytics",d:"Cover blocked documents, classification coverage, license utilization, open declarations and preference savings. Agree one owner per report.",c:"Each report ties to a figure the business already trusts."},
+{id:"o4",t:"Plan archiving, retention and audit evidence",w:"SARA · GTS archiving",d:"Customs and export records have statutory retention periods. Set the retention per country, the archiving routine and how auditors retrieve a past decision.",c:"An auditor request for a past blocked document and its release is answered from the system."}]}
+];
+
+/* Step-by-step procedures, keyed by step id. Node names vary by release: confirm in your IMG. */
+var HOW={
+f1:["In the GTS system, open SM59 and create an ABAP connection (type 3) to each feeder system. Enter host, instance number and a technical user with the roles SAP documents for the interface.","Run Connection Test and Remote Logon Test. Both must succeed before moving on.","Repeat in each feeder system with a connection back to GTS.","Open BD54 in each system and define the logical systems (one for GTS, one per feeder). Keep the names identical across systems.","In GTS, open SPRO › SAP Global Trade Services › General Settings and register each feeder as a feeder system. Pick the system type and enter its logical system and RFC destination.","Activate the feeder integration in the feeder system (the settings sit under its own GTS or foreign-trade integration node) and point it at the GTS logical system.","Create a sales order in the feeder and confirm the document appears in the GTS document monitor."],
+f2:["List every company code, plant, sales organization and purchasing organization in scope, with the legal entity each belongs to.","In SPRO › SAP Global Trade Services › General Settings › Organizational Structure, create the legal units (one per legal entity that files or is licensed).","Create the locations or sites under each legal unit where your processes need them.","Assign each feeder company code and plant to its legal unit and location.","Save and transport. Then run a test document for each company code to check the legal unit is found.","Write the mapping table into your design document. You will need it for authorizations and reporting."],
+f3:["Export the list of feeder document types and item categories you use for orders, deliveries, billing, purchasing and stock transfers.","In SPRO › SAP Global Trade Services › General Settings › Document Structure, create the GTS document types and item types you need.","Map each feeder document type to a GTS document type, and each item category to an item type.","Define at which steps the feeder calls GTS (for example order save, delivery post, goods issue, billing). Set these in the feeder's integration settings.","Post one document of every mapped type. Check that GTS accepts it and that an unmapped type returns an error you can read."],
+f4:["Write the role matrix first: duties as rows, roles as columns. Mark who may release blocks, who may change classification and who is display-only.","In PFCG, copy the SAP delivered GTS roles as a starting point instead of building from nothing.","Trim authorization objects to the legal units, regulations and document types each role needs.","Generate the profiles and transport the roles.","Assign roles to test users in SU01, one user per role.","Log in as each test user and try one allowed and one forbidden action. Record the result."],
+f5:["Check that the SAP Fiori front-end server is connected to GTS and that the relevant GTS app components are installed.","In /IWFND/MAINT_SERVICE, add and activate the OData services behind each GTS app you plan to use.","In SICF, confirm the matching ICF services are active.","In /UI2/FLPD_CUST (or your launchpad designer), assign the GTS business catalogs to your roles and group the tiles by team.","Assign the catalogs to the PFCG roles from the previous step.","Open the launchpad as each test user and open every tile once. Fix any authorization or service error before moving on."],
+f6:["In SNRO, review the number range objects used by GTS documents and declarations. Create intervals for each client and environment.","List the exception cases that need a human: blocked document, unclassified product, rejected declaration, expired license.","Run SWU3 to check automatic workflow customizing is complete.","Assign each exception type to an organizational unit or role, in the standard task settings.","Open SWDD if you need to change the standard workflow, for example to add an escalation step.","Block a test document and check a work item reaches the right inbox (SBWP)."],
+m1:["Decide the commodity code scheme per country you import or export to, and the control-list schemes you classify against.","In SPRO › SAP Global Trade Services, open the classification settings under Customs Management and Compliance Management and create the numbering schemes.","Set the structure of each scheme: number of digits, grouping and validity.","Obtain the tariff and control-list files from your content provider and upload them with the upload app or report.","Check the uploaded structure: pick five codes per country and compare them with the official tariff.","Set the rule for how a code changes over time (validity dates), so history stays intact."],
+m2:["Export the customer and vendor lists from the feeder and clean duplicates, bad addresses and missing country keys first.","In the feeder, run the master data transfer for business partners to GTS (the report or the background job named in your integration guide).","In GTS, open the business partner list and compare record counts to the feeder.","Check 20 partners: name, address, country, tax number and partner role.","Fix errors in the feeder and re-send. Do not fix in GTS, or the next transfer overwrites it.","Schedule the delta transfer so new and changed partners flow automatically."],
+m3:["Make sure the feeder material master has plant, country of origin and base unit filled for the products in scope.","Run the product transfer from the feeder to GTS for a small test set first (50 materials).","Open the product list in GTS and check the fields, then look for the products in the unclassified work list.","Run the full transfer for products that shipped in the last 12 months. Leave the rest for later waves.","Check the log for rejected products and fix the cause in the feeder.","Schedule the delta transfer for new and changed materials."],
+m4:["Set up the classification work lists: unclassified products for customs and for compliance, separately.","Prepare a classification file for products you already know. Use the upload app to load export and import codes per country.","Assign control-list numbers for export control to the products that need them. Record the reason for each, for audit.","Define the approval step: who reviews a code before it becomes active.","Run the coverage report. It lists classified and unclassified products per country.","Plan the weekly routine for new products and for reclassification after a tariff change."],
+m5:["Collect the customs offices you deal with: code, name, country and address.","In SPRO › SAP Global Trade Services › Customs Management › Basic Settings, create the customs offices.","Create the partner government agencies if your declarations reference them.","Load or define customs procedure codes and the additional codes that go with them.","Ask your broker or authority for their code list and compare it line by line with what you loaded.","Lock the lists under change control so only one named person edits them."],
+c1:["List the regulations that apply to you: for example EU dual-use, US export administration regulations, and any local rules.","In SPRO › SAP Global Trade Services › Compliance Management › Basic Settings, activate each regulation.","Assign each active regulation to the legal units it applies to.","Set which checks (sanctioned party, embargo, legal control) each regulation triggers.","Post a test document in each legal unit and check that only the expected checks ran.","Record the legal basis for each activation in your design document."],
+c2:["Pick a list provider and sign the contract. Ask for the file format and the update frequency.","In the Sanctioned Party Lists apps, create the list sources and the file import settings.","Run the first import and check the record count against what the provider reports.","Mark which lists are active per legal unit.","Schedule the regular import as a background job and set an alert for a failed run.","Keep each version. Test that you can show which version screened a given document."],
+c3:["Decide which documents are screened (orders, deliveries, invoices, purchase orders) and which partner roles (sold-to, ship-to, consignee, forwarder).","In SPRO › SAP Global Trade Services › Compliance Management › Sanctioned Party List Screening, create the check method and set the match threshold.","Choose which fields take part: name, street, city, country.","Add a good-guy list for partners you have checked and cleared, with an expiry date.","Build a test set: three exact listed names, three misspellings, three transliterations, 50 clean names.","Run the test set, count missed matches and false positives, and tune the threshold. Write down the final value and why."],
+c4:["Get the embargo country list and the rules from your compliance officer, per regulation.","In SPRO › SAP Global Trade Services › Compliance Management › Embargo, create the embargo rules.","For each rule, set the country, the direction (origin, destination or both), the goods scope and whether it blocks or warns.","Assign the rules to the legal regulations you activated.","Test one blocked and one permitted shipment for each rule.","Agree how often the rules are reviewed, because sanctions regimes change."],
+c5:["Define license types (for example individual, general, quantity-limited) in SPRO › SAP Global Trade Services › Compliance Management › Legal Control.","Define which control-list numbers need a license in which destination.","Set the license determination logic: automatic assignment where possible, manual where a person must choose.","Set quantity and value monitoring and the expiry warning period.","Create a test license with a small quantity and validity. Post documents until it is used up.","Check the document is blocked at each of these points: no license, expired license, quantity exhausted."],
+c6:["Draw the release flow on one page: who sees the block, who may release, what evidence is needed.","In the block and release settings, map each block reason to a role or organizational unit.","Make sure the feeder document stays blocked in the feeder until GTS releases it.","Set the escalation: how long before the block moves to a manager.","Test a release by the correct role, then try the same release with a user who lacks the role.","Make the release reason a required field, so audit finds a record."],
+u1:["List the countries where you declare imports and exports.","In SPRO › SAP Global Trade Services › Customs Management › Basic Settings, activate the customs regulation for each country.","Assign each regulation to the legal units that file there.","Set the tariff scheme and the duty data each regulation uses.","Post a test export and a test import for every country and check the right regulation is found."],
+u2:["Get the tariff and duty rate file from your content provider for each country.","Upload commodity codes with descriptions and validity dates.","Upload duty rates by code, country of origin and preference.","Calculate duty by hand for three products per country and compare it with GTS.","Set up the scheduled update and assign an owner for tariff changes.","After each update, run the reclassification report to see which products are affected."],
+u3:["Collect a real declaration from your broker or authority and list every data field on it.","In SPRO › SAP Global Trade Services › Customs Management, create the declaration document types and their structure.","For each field, decide: copied from the feeder document, derived by GTS, or typed by a clerk.","Define the status flow (created, checked, sent, accepted, released, closed) and who may change status.","Create a declaration from a test delivery and compare it field by field with the real one.","Fix the mapping gaps until the standard case needs no typing."],
+u4:["Ask the authority or broker for the message specification, test environment and test credentials.","Decide the channel (web service, file transfer, EDI) and set it up with Basis and your integration team.","Build or configure the message mapping from the GTS declaration to the external format.","Set up inbound handling for acknowledgments and status messages, and map them to GTS statuses.","Send a test declaration and follow it from created to accepted.","Send a bad one on purpose. Check the rejection reason appears in the GTS error queue."],
+u5:["Write the export flow as a list of events: delivery, goods issue, declaration, exit confirmation, proof of export.","In SPRO › SAP Global Trade Services › Customs Management, set up the export process and the events that start each step.","Write the import flow the same way: arrival, declaration, duty, release.","Link goods movements in the feeder to declaration statuses, so a goods issue creates or updates the declaration.","Run one export from delivery to exit confirmation and check the feeder shows the confirmed status.","Run one import and check duty and release data flow to the feeder if required."],
+s1:["List the special procedures you actually use and name a business owner for each. Leave out the rest.","For each one, get the customs authorization from the authority: number, holder, validity dates, goods covered and the supervising customs office.","In SPRO › SAP Global Trade Services › Customs Management › Basic Settings, create the procedure types you use.","Create an authorization record in GTS for each: number, legal unit, validity from and to, supervising office, and a quantity or value ceiling where the authorization has one.","Set the discharge period per procedure and the reminder (days before the deadline).","Assign the document types that open and close each procedure.","Test: post a document that needs an authorization when none exists, and check it is refused with a clear message."],
+s2:["Confirm with your authority or broker which transit system applies and your role: principal, authorized consignor or authorized consignee.","Record the guarantee: type, reference number, amount and validity. Link it to the legal unit.","In SPRO › … › Customs Management › Transit, create the transit declaration document type and its status flow.","Map the data: office of departure, office of destination, itinerary, seals, goods items and the transit status (T1 for non-Union goods, T2 for Union goods).","Configure the messages and map each to a status: declaration sent, acceptance with a movement reference number (MRN), release, arrival advice, discharge.","Set the time limit for arrival and an alert for movements that have not arrived.","Run a full cycle from a test delivery: create, send, receive the MRN, release, arrive, discharge. Check the guarantee use goes back down after discharge."],
+s3:["Define each customs warehouse as a location in GTS with its type and its authorization.","Create a stock account per warehouse, and per goods owner if several owners share a warehouse.","Map the feeder storage location to the warehouse, and the goods receipt movement that books goods in.","Define the exits: to free circulation (import declaration and duty), to export, and to another warehouse.","Set the rule for the duty value and the date used at exit.","Schedule a regular comparison of the GTS stock account with the physical inventory in the feeder.","Test: book in 100 pieces, take out 40 for free circulation, and check the balance shows 60 and duty is calculated on the 40."],
+s4:["Record the authorization: goods allowed in, compensating products allowed out, the yield rate, validity and the discharge deadline.","Define each compensating product with its yield or equivalence rule against the imported goods.","Link import declarations to the authorization with the inward processing procedure code.","Decide how consumption is found: from bills of material and production orders, or booked manually. Set it up.","Link export declarations of compensating products to the authorization so they discharge the balance.","Build the open balance report and the deadline alert.","Test: import 1,000 kg, export compensating products at an 80% yield that account for the 1,000 kg, and check the open balance is 0 and nothing is left past its deadline."],
+s5:["Record the authorization: goods that may leave, the processing, the compensating products and the return deadline.","Set up the export of the goods with the outward processing procedure code and link it to the authorization.","Set up the re-import of the compensating products and link it to the same authorization.","Configure the relief calculation: duty applies only to the value added abroad, so GTS needs the value of the goods that left and the processing cost.","Add the alert for goods that have not come back by the deadline.","Test: export goods worth 10,000, re-import products worth 13,000 after processing costing 3,000, and check relief is applied on the 10,000 only."],
+s6:["Record the authorization or the simplified rule that allows the temporary admission, with its maximum period.","Create the procedure for each category you use: samples, tools, trade fair items, returnable packaging.","Set the allowed period and a reminder before it ends, in days.","Book each item in with its serial number or identifier so it can be matched on the way out.","Link the re-export declaration to the item, which closes the procedure.","Add the overdue report and send it to the owner each week.","Test: admit three items, re-export one, extend one with a recorded extension, leave one overdue, and check each shows the correct status."],
+s7:["Record the authorization: permitted use, goods, quantity or value ceiling, validity and the supervising office.","Create the permitted uses as a list so users choose, not type.","Set the reduced or zero duty rate that applies under the procedure.","Set up consumption booking: the user enters the use and quantity, GTS checks both against the authorization.","Build the use report that the authority expects, with quantity, use and period.","Test: book consumption for a permitted use, try a use that is not permitted, and try a quantity above the ceiling. Check the second and third are refused."],
+s8:["Record the zone: name, authority, location and its authorization.","Create the zone stock account and map the feeder storage location to it.","Define entry documents (goods arrive in the zone) and exit documents (goods leave).","Set the exit rules: to export, closing the entry; to the local market, creating an import declaration with duty at the rate on that day.","Decide what is allowed inside the zone: storage only, or also processing, and set the checks accordingly.","Schedule the stock comparison with the physical inventory.","Test: book in 500 units, release 100 into the local market, export 150, and check zone stock is 250 and duty is charged on the 100 only."],
+s9:["List each open procedure type and the date field that sets its deadline.","Build the monitor with three columns per procedure: open items, due within 30 days and overdue.","Add a drill-down from each number to the documents behind it.","Set up the month-end reconciliation: GTS balance, physical stock and production records side by side.","Name an owner for each procedure and agree what must be done within how many days of a deadline alert.","Run the first reconciliation on test data and write down any difference with its cause."],
+p1:["Get the list of agreements you use, with the countries and the validity periods.","In SPRO › SAP Global Trade Services › Preference Management › Basic Settings, create the agreements and their member countries.","Create the rules of origin per agreement and product group: the criterion, any threshold and the exceptions.","Ask your trade specialist to check each rule against the agreement text and record who signed it off.","Set validity dates and keep the old versions.","Test each rule with one product that clearly qualifies and one that clearly does not."],
+p2:["Decide the BOM explosion level: single level or multi-level.","Set up the BOM transfer from the feeder to GTS.","Decide which cost or price value is used for value-content rules, and how it is refreshed.","Transfer the BOMs for a test product with several levels.","Check each component: origin, commodity code and value.","Schedule a refresh that fits how often your BOMs and costs change."],
+p3:["Decide which suppliers must provide declarations and for which products.","In the Vendor Declarations apps, set up the request process and the letter or message template.","Define the validation rules: required fields, validity period, signature.","Set reminders for declarations about to expire.","Run the full cycle once: request, receive, validate, link to products.","Run a preference calculation that uses the validated declaration."],
+p4:["Define the determination run settings: which products, which agreements, which date.","Set how a product that does not qualify is handled and reported.","Run determination for a test set where you know the correct result.","Open the result for each product and check the reason shown.","Compare against a trusted calculation (your specialist's spreadsheet).","Schedule the batch run and decide who reviews exceptions."],
+p5:["Decide which customers need declarations or proof of origin, and in which form.","Configure the declaration layout and output channel (print, PDF, e-mail or electronic).","Link declarations to the preference determination result.","Set the re-issue rule for when eligibility changes.","Issue one declaration and check layout and content with a customer or a specialist.","Change the eligibility of the product and check the new declaration replaces the old one."],
+i1:["List the EU countries where you file and your reporting thresholds.","In SPRO › SAP Global Trade Services › Intrastat, activate the legal regulation per country.","Assign the regulation to the reporting legal units.","Set reporting periods and the submission deadline.","Check each legal unit shows an active regulation and the current period."],
+i2:["Get the list of nature-of-transaction codes you use and what each one means in your business.","In SPRO › SAP Global Trade Services › Intrastat › Basic Settings, map feeder movement types to them.","Map transport mode and delivery terms.","Decide where weight, statistical value and partner VAT number come from, and map them.","Post one month of test movements and open the lines. Look for missing mandatory fields.","Fix mapping gaps and rerun until the lines are complete."],
+i3:["Create the declaration for the period using the Intrastat apps.","Open the exceptions list and fix each missing or wrong field at the source.","Produce the file in your national authority's format.","Check the file with the authority's validation tool or with your tax adviser.","Record who files, by which date and by which channel.","Keep the submitted file and the period's data for the retention period."],
+o1:["List every recurring task: product and partner transfers, list updates, preference runs, declaration status polling, housekeeping.","Create each job in SM36 with its own step, variant and user.","Set the schedule and the frequency, and avoid running jobs on top of each other.","Check SM37 after the first runs for failures and for duration.","Add an alert for failures (by e-mail or your monitoring tool) to a named person.","Document each job with its owner and what to do when it fails."],
+o2:["Decide who watches the integration errors, in which tool and how often.","Look at SLG1 for the GTS objects and set a filter that shows only errors.","Check the monitoring apps for stuck documents and unsent declarations.","Write the reprocessing steps for the common errors you saw in testing.","Create an error on purpose and check it is seen, taken and cleared within your agreed time.","Review the top errors every week for the first month."],
+o3:["List the questions each report must answer: blocked documents, classification coverage, license use, open declarations, preference savings.","Use the standard apps and embedded analytics first before building anything custom.","Assign one owner per report and agree how often it is reviewed.","Compare the report numbers with a source the business already trusts.","Schedule or share the reports with the owners.","Retire any report nobody reads after three months."],
+o4:["Find the legal retention period per country for customs and export records and write it down.","Check which GTS data objects fall under each period.","In SARA, set up the archiving objects and the retention rules.","Test archiving on a small set and test retrieving an archived document.","Ask your auditor which evidence they need for a past block and its release.","Check you can produce that evidence from the system in under a day."]
+};
+
+/* Illustrative screen snapshots. These are mock-ups with example values, not captures of a real system. */
+var SNAP={
+u1:{title:"Customs regulation activation",kv:[["Country","DE (example)"],["Customs regulation","Export and import, active"],["Legal unit","LU_DE01"],["Valid from","01.01.2026"],["Tariff scheme","Country tariff, current version"],["Status","Active"]]},
+u3:{title:"Export declaration, header",kv:[["Declaration type","Export declaration"],["Source document","Delivery 80004711"],["Office of exit","DE000123 (example)"],["Procedure code","10 00 (example)"],["Goods items","3, filled from delivery"],["Status","Created, ready to check"]]},
+u4:{title:"Declaration messages monitor",cols:["Declaration","Status","Authority reference","Last message"],rows:[["EXP-0000412","Accepted","24DE0000412A1","Acceptance received"],["EXP-0000413","Rejected","none","Rejection: item 2 commodity code"],["EXP-0000414","Sent","pending","Declaration sent, 09:42"]]},
+s1:{title:"Special procedure authorization",kv:[["Authorization no.","IPR-2026-0142"],["Procedure","Inward processing"],["Legal unit","LU_DE01"],["Valid from / to","01.01.2026 / 31.12.2028"],["Supervising office","DE000123 (example)"],["Quantity ceiling","50,000 kg"],["Discharge period","6 months, reminder 30 days before"]]},
+s2:{title:"Transit message log",cols:["Message","Direction","Resulting status"],rows:[["Transit declaration","GTS to authority","Sent"],["Acceptance with MRN","Authority to GTS","Accepted"],["Release","Authority to GTS","Released"],["Arrival advice","GTS to authority","Arrived"],["Discharge","Authority to GTS","Discharged"]]},
+s3:{title:"Customs warehouse stock account",cols:["Date","Movement","In","Out","Balance"],rows:[["02.03","Goods in, receipt 5000123","100","","100"],["09.03","Exit to free circulation, declaration IMP-0071","","40","60"]]},
+s4:{title:"Inward processing, open balance",cols:["Document","Type","Quantity (kg)","Discharged (kg)","Open (kg)"],rows:[["IMP-0102","Import of goods","1,000","","1,000"],["EXP-0233","Export, compensating products (80% yield)","800","1,000","0"]]},
+s5:{title:"Outward processing authorization",kv:[["Authorization no.","OPR-2026-0031"],["Goods leaving","Castings, 10,000 value"],["Processing abroad","Machining and coating"],["Return deadline","6 months from export"],["Relief basis","Value of goods exported"],["Status","Goods exported, awaiting return"]]},
+s6:{title:"Temporary admission items",cols:["Item","Admitted","Due","Status"],rows:[["Test rig TR-77","03.2026","03.2027","Open"],["Sample set S-12","06.2026","12.2026","Due soon"],["Trade fair stand","02.2026","11.2026","Overdue"]]},
+s7:{title:"End-use authorization, consumption",cols:["Permitted use","Authorized (units)","Booked","Remaining"],rows:[["Aircraft assembly","2,000","1,250","750"],["Maintenance","500","180","320"]]},
+s8:{title:"Free zone stock",cols:["Movement","Document","Quantity","Zone stock"],rows:[["Entry","ZIN-0010","500","500"],["Exit, local market with duty","IMP-0120","100","400"],["Exit, export","EXP-0301","150","250"]]},
+s9:{title:"Special procedure monitor",cols:["Procedure","Open items","Due within 30 days","Overdue"],rows:[["Transit","14","3","0"],["Customs warehousing","6","1","0"],["Inward processing","9","2","1"],["Outward processing","4","1","0"],["Temporary admission","22","5","3"],["End-use","3","0","0"],["Free zone","7","0","0"]]}
+};
+function snapHTML(id){
+  var x=SNAP[id];if(!x)return "";
+  var body="";
+  if(x.kv)body='<dl class="kv">'+x.kv.map(function(r){return '<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>'}).join("")+'</dl>';
+  else body='<div class="tw"><table><thead><tr>'+x.cols.map(function(c){return '<th>'+c+'</th>'}).join("")+'</tr></thead><tbody>'+x.rows.map(function(r){return '<tr>'+r.map(function(c){var cls=(c==="Overdue"||c==="Rejected")?' class="bad"':(c==="Due soon"?' class="warnc"':'');return '<td'+cls+'>'+c+'</td>'}).join("")+'</tr>'}).join("")+'</tbody></table></div>';
+  return '<div><h4>Snapshot</h4><figure class="snap"><div class="snaphead"><i></i><i></i><i></i><span>'+x.title+'</span></div>'+body+'<figcaption>Illustrative mock-up with example values. Your screen layout and field names depend on your release.</figcaption></figure></div>';
+}
+
+var PHASES=[
+{n:"Discover",k:"Before the project",tasks:["Confirm whether you are on GTS 11.0 or earlier. Treat the move to GTS, edition for SAP HANA as a re-implementation, not an upgrade.","Choose deployment: on-premise or private cloud edition.","List the feeder systems, countries and legal entities in scope.","Build the business case from risk avoided and duty saved."],exit:"Scope, deployment choice and sponsor agreed."},
+{n:"Prepare",k:"Mobilize",tasks:["Name a trade compliance owner and a customs owner on the business side.","Staff the team: GTS functional lead, feeder integration lead, basis, security, a customs or trade specialist.","Set up the sandbox and development systems and connect them.","Agree the tariff, sanctioned-party and content providers."],exit:"Team, systems and providers in place."},
+{n:"Explore",k:"Fit-to-standard",tasks:["Run fit-to-standard workshops per module with real documents.","Decide the legal-unit structure, document mapping and screening points.","Inventory master data quality: addresses, origin, existing classification.","Record country-specific customs and authority requirements as gaps."],exit:"Signed-off process design and gap list."},
+{n:"Realize",k:"Build and test",tasks:["Configure module by module in the Configuration tab.","Load and clean master data in waves.","Build interfaces to customs authorities, brokers and list providers.","Run unit, integration and user acceptance tests from the Testing tab."],exit:"All priority scenarios passed and defects triaged."},
+{n:"Deploy",k:"Cutover",tasks:["Rehearse the data load and cutover at least once.","Train classification, compliance and customs users on their own tasks.","Load the final lists and tariffs, then open the interfaces.","Work through the Go-live tab."],exit:"Go decision with open risks accepted in writing."},
+{n:"Run",k:"Hypercare",tasks:["Watch blocked documents and the integration queue daily at first.","Tune screening thresholds with real false-positive data.","Plan the routine for tariff, list and regulation updates.","Review preference savings and coverage monthly."],exit:"Stable operation and an owner for every recurring task."}
+];
+
+var TESTS=[
+{g:"Foundation",id:"t1",t:"Order, delivery and invoice from the feeder all reach GTS",e:"Documents arrive with correct partners, products and legal unit."},
+{g:"Foundation",id:"t2",t:"Feeder system down: documents queue and reprocess",e:"No lost documents. Backlog clears after reconnect."},
+{g:"Foundation",id:"t3",t:"Role separation: clerk cannot release a block",e:"Release is refused for the clerk and allowed for the compliance role."},
+{g:"Master data",id:"t4",t:"New material enters the classification queue",e:"Appears unclassified in the work list within the agreed time."},
+{g:"Master data",id:"t5",t:"Tariff change triggers reclassification review",e:"Affected products surface for review with the old and new code."},
+{g:"Compliance",id:"t6",t:"Listed party on a sales order",e:"Order blocked, work item created, shipment cannot proceed."},
+{g:"Compliance",id:"t7",t:"Misspelled and transliterated listed name",e:"Detected at the agreed threshold."},
+{g:"Compliance",id:"t8",t:"False positive released with evidence",e:"Release recorded with user, time and reason. Document continues."},
+{g:"Compliance",id:"t9",t:"Embargoed destination country",e:"Blocked. A permitted destination passes untouched."},
+{g:"Compliance",id:"t10",t:"Controlled product, no license, then valid license",e:"Blocked, then released, then blocked after quantity is used up."},
+{g:"Customs",id:"t11",t:"Standard export declaration end to end",e:"Created, sent, acknowledged, exit confirmed, feeder status updated."},
+{g:"Customs",id:"t12",t:"Declaration rejected by authority",e:"Error visible in GTS queue with the authority's reason. Correct and resend works."},
+{g:"Customs",id:"t13",t:"Import with duty determination",e:"Duty matches the manual calculation for three products."},
+{g:"Preference",id:"t14",t:"Qualifying product gets preference",e:"Determination passes with traceable rule and component data."},
+{g:"Preference",id:"t15",t:"Expired supplier declaration",e:"Product stops qualifying. Reminder was raised before expiry."},
+{g:"Preference",id:"t16",t:"Eligibility change re-issues customer declaration",e:"New declaration issued and the old one marked superseded."},
+{g:"Special procedures",id:"t19",t:"Transit declaration from creation to discharge",e:"MRN received, movement released, arrival confirmed, guarantee use falls after discharge."},
+{g:"Special procedures",id:"t20",t:"Customs warehouse: goods in, partial exit to free circulation",e:"Balance is correct and duty is calculated on the quantity that left only."},
+{g:"Special procedures",id:"t21",t:"Inward processing: import, produce, export compensating products",e:"Open balance reaches 0 at the authorized yield. An unbalanced case is flagged before the deadline."},
+{g:"Special procedures",id:"t22",t:"Outward processing: export and re-import",e:"Relief applies to the value of goods exported only. Unreturned goods are flagged at the deadline."},
+{g:"Special procedures",id:"t23",t:"Temporary admission: one closed, one due soon, one overdue",e:"Each shows its correct status in the monitor and the overdue one reaches the owner."},
+{g:"Special procedures",id:"t24",t:"End-use: forbidden use and over-ceiling quantity",e:"Both bookings are refused. A permitted booking reduces the remaining balance."},
+{g:"Special procedures",id:"t25",t:"Free zone: entry, local market release, export",e:"Zone stock matches physical stock. Duty applies to the local market release only."},
+{g:"Intrastat",id:"t17",t:"Month of intra-EU movements produces a complete file",e:"No missing mandatory fields. File passes validation."},
+{g:"Operations",id:"t18",t:"Volume test with a realistic peak day",e:"Screening and declaration creation hold within the agreed response time."}
+];
+
+var GOLIVE=[
+{g:"Data",id:"g1",t:"Final partner and product load reconciled to the feeder"},
+{g:"Data",id:"g2",t:"Classification coverage meets the agreed target for products that ship"},
+{g:"Data",id:"g3",t:"Current tariffs, duty rates and sanctioned party lists loaded and dated"},
+{g:"Process",id:"g4",t:"Compliance and customs teams trained on their own tasks, with job aids"},
+{g:"Process",id:"g5",t:"Release authority and escalation path agreed in writing"},
+{g:"Process",id:"g6",t:"Fallback procedure for shipping if GTS is unavailable, approved by compliance"},
+{g:"Technical",id:"g7",t:"Interfaces to authorities and brokers tested in their production-like environments"},
+{g:"Technical",id:"g8",t:"Jobs scheduled, monitored and owned"},
+{g:"Technical",id:"g9",t:"Roles assigned and a user review done by the business"},
+{g:"Technical",id:"g10",t:"Cutover rehearsed with timings recorded"},
+{g:"Governance",id:"g11",t:"Open defects reviewed, with accepted risks signed by the business owner"},
+{g:"Governance",id:"g12",t:"Hypercare roster and daily review of blocked documents set up"}
+];
+
+var RISKS=[
+{l:"high",t:"Dirty master data",p:"Poor addresses cause missed or excessive screening hits. Missing origin data breaks preference. Clean before the load, not after."},
+{l:"high",t:"Treating the move as an upgrade",p:"Moving from GTS 11.0 to the HANA edition is closer to a re-implementation. Budget configuration, data and testing accordingly."},
+{l:"med",t:"Screening thresholds guessed",p:"Too loose misses parties. Too tight floods the compliance team. Tune with real data and record why."},
+{l:"med",t:"Authority connectivity left late",p:"Interfaces to customs systems depend on external parties and their test windows. Start these early."},
+{l:"med",t:"Classification bottleneck",p:"A large unclassified catalogue blocks go-live. Start bulk classification in Explore, with trade specialists."},
+{l:"med",t:"No owner for ongoing updates",p:"Tariffs, lists and regulations change all the time. Name who updates what, and how often."}
+];
+
+var PRESET={feeder:"s4op",mods:["c","u","p"],regions:["eu","us"],filing:"broker",g11:"no"};
+var KEY="gts-guide-v1";
+
+/* ---------- STATE ---------- */
+var S={done:{},scope:null,mod:"f",open:false};
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);S.done=o.done||{};S.scope=o.scope||null;S.mod=o.mod||"f"}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({done:S.done,scope:S.scope,mod:S.mod}))}catch(e){}}
+load();
+var scope=S.scope||JSON.parse(JSON.stringify(PRESET));
+var scopeIsExample=!S.scope;
+
+function $(s){return document.querySelector(s)}
+function inScope(m){if(m.id==="s")return scope.mods.indexOf("u")>-1;return m.core||scope.mods.indexOf(m.id)>-1}
+function count(list){var d=0;list.forEach(function(x){if(S.done[x.id])d++});return d}
+function activeSteps(){var a=[];MODULES.forEach(function(m){if(inScope(m))a=a.concat(m.steps)});return a}
+
+/* ---------- RENDER ---------- */
+var VIEWS=[["scope","Scope"],["phases","Phases"],["config","Configuration"],["tests","Testing"],["golive","Go-live"]];
+
+function renderTabs(cur){
+  var cfg=activeSteps();
+  var nums={scope:"",phases:"",config:count(cfg)+"/"+cfg.length,tests:count(TESTS)+"/"+TESTS.length,golive:count(GOLIVE)+"/"+GOLIVE.length};
+  $("#tabs").innerHTML=VIEWS.map(function(v){
+    return '<a href="#'+v[0]+'"'+(v[0]===cur?' aria-current="page"':'')+'>'+v[1]+(nums[v[0]]?'<span class="n">'+nums[v[0]]+'</span>':'')+'</a>'}).join("");
+}
+function renderMeter(){
+  var cfg=activeSteps(),all=cfg.concat(TESTS,GOLIVE),d=count(all),pct=Math.round(100*d/all.length);
+  $("#barFill").style.width=pct+"%";$("#barNum").textContent=pct+"%";
+  $("#barTxt").textContent=d+" of "+all.length+" items done across configuration, testing and go-live";
+}
+function opt(type,name,val,label,checked){
+  return '<label class="opt"><input type="'+type+'" name="'+name+'" value="'+val+'"'+(checked?' checked':'')+'><span>'+label+'</span></label>';
+}
+function renderScope(){
+  var h='<h2>Scope the project</h2><p class="sub">Answer five questions. The guide switches modules on or off and flags what needs early attention.'+(scopeIsExample?' The answers shown are an example. Change them to match your project.':'')+'</p>';
+  h+='<div class="grid2"><div class="panel" id="scopeForm">';
+  h+='<div class="field"><span class="lbl">Feeder system</span><div class="opts">'+
+    [["s4op","S/4HANA on-premise"],["s4pce","S/4HANA private cloud"],["ecc","SAP ECC"],["multi","Several feeders"]].map(function(o){return opt("radio","feeder",o[0],o[1],scope.feeder===o[0])}).join("")+'</div></div>';
+  h+='<div class="field"><span class="lbl">Modules in scope</span><div class="opts">'+
+    [["c","Compliance"],["u","Customs"],["p","Preference"],["i","Intrastat"]].map(function(o){return opt("checkbox","mods",o[0],o[1],scope.mods.indexOf(o[0])>-1)}).join("")+'</div><span class="hint">Foundation, master data and operations are always included.</span></div>';
+  h+='<div class="field"><span class="lbl">Regions you ship to or from</span><div class="opts">'+
+    [["eu","EU"],["us","United States"],["in","India"],["apac","Other Asia-Pacific"],["oth","Elsewhere"]].map(function(o){return opt("checkbox","regions",o[0],o[1],scope.regions.indexOf(o[0])>-1)}).join("")+'</div></div>';
+  h+='<div class="field"><span class="lbl">Customs filing</span><div class="opts">'+
+    [["direct","Direct to authority"],["broker","Through a broker"],["mix","Both"]].map(function(o){return opt("radio","filing",o[0],o[1],scope.filing===o[0])}).join("")+'</div></div>';
+  h+='<div class="field"><span class="lbl">Running GTS 11.0 or earlier today?</span><div class="opts">'+
+    [["yes","Yes"],["no","No"]].map(function(o){return opt("radio","g11",o[0],o[1],scope.g11===o[0])}).join("")+'</div></div>';
+  h+='</div><div><div class="panel" style="margin-bottom:16px"><div class="group" style="margin:0"><h3>Workstreams</h3>';
+  MODULES.forEach(function(m){var on=inScope(m);h+='<div class="ws'+(on?'':' off')+'"><span>'+m.name+'</span><span class="mono">'+(on?m.steps.length+' steps':'out of scope')+'</span></div>'});
+  h+='</div></div><div id="flags">'+flags()+'</div>';
+  h+='<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><a class="btn primary" href="#config" style="text-decoration:none">Start configuring</a><button class="btn" id="resetBtn" type="button">Reset all progress</button></div><div id="resetBox"></div></div></div>';
+  $("#v-scope").innerHTML=h;
+}
+function flags(){
+  var f=[];
+  if(scope.g11==="yes")f.push(["warn","Plan a re-implementation","GTS, edition for SAP HANA is a different system, not a version bump. Plan configuration, master data migration and full regression testing. GTS 11.0 left mainstream maintenance on 31 December 2025 and no extended maintenance is offered."]);
+  if(scope.feeder==="ecc")f.push(["warn","ECC feeder","Confirm the GTS integration component for ECC and its supported release before design starts. ECC itself has its own maintenance horizon, so check how long this connection must live."]);
+  if(scope.feeder==="multi")f.push(["info","Several feeders, one GTS","Align product keys, partner keys and legal-unit mapping across feeders before loading. Register each feeder as its own logical system."]);
+  if(scope.feeder==="s4op"||scope.feeder==="s4pce")f.push(["info","S/4HANA feeder","Check which parts of the GTS integration are built into your S/4HANA release and which need activation. Match the support package levels of both systems."]);
+  if(scope.mods.indexOf("i")>-1&&scope.regions.indexOf("eu")<0)f.push(["warn","Intrastat without EU","Intrastat applies to goods moving between EU member states. Re-check whether it belongs in scope."]);
+  if(scope.mods.indexOf("i")<0&&scope.regions.indexOf("eu")>-1)f.push(["info","EU shipments, no Intrastat","If you ship between member states above the national thresholds, you probably have an Intrastat duty. Confirm with your tax team."]);
+  if(scope.mods.indexOf("u")>-1&&(scope.regions.indexOf("in")>-1||scope.regions.indexOf("apac")>-1||scope.regions.indexOf("us")>-1))f.push(["warn","Authority connectivity","Declaration formats and gateways are country-specific. For each authority, check for a standard interface. Where there is none, plan a broker or integration partner, and start early."]);
+  if(scope.mods.indexOf("u")>-1)f.push(["info","Special procedures are included","Customs scope includes the Customs special procedures workstream. Open it and work only on the procedures you hold authorizations for. Each needs an authorization, a balance and a deadline owner."]);
+  if(scope.mods.indexOf("u")>-1&&scope.filing==="broker")f.push(["info","Broker filing","Your integration is with the broker's message format. Agree the data the broker needs, the status messages they return, and who corrects errors."]);
+  if(scope.mods.indexOf("p")>-1)f.push(["info","Preference needs BOM and cost data","Start the bill-of-material and cost data work in Explore. It is the slowest part of preference."]);
+  if(scope.mods.indexOf("c")>-1)f.push(["info","Compliance needs clean partner data","Screening quality follows address quality. Plan data cleansing before the first load."]);
+  if(!f.length)return '<p class="hint">No flags for these answers.</p>';
+  return f.map(function(x){return '<div class="flag'+(x[0]==="info"?' info':'')+'"><b>'+x[1]+'</b>'+x[2]+'</div>'}).join("");
+}
+function renderPhases(){
+  var h='<h2>Project phases</h2><p class="sub">Follows SAP Activate. The tasks are the GTS-specific ones to add to your project plan. Durations depend on scope, so none are given here.</p><div class="phases">';
+  PHASES.forEach(function(p){
+    h+='<div class="phase"><div><span class="k">'+p.k+'</span><h3>'+p.n+'</h3></div><div><ul>'+p.tasks.map(function(t){return '<li>'+t+'</li>'}).join("")+'</ul><p class="exit"><b>Exit:</b> '+p.exit+'</p></div></div>'});
+  $("#v-phases").innerHTML=h+'</div>';
+}
+function stepHTML(s){
+  var d=!!S.done[s.id];
+  return '<div class="step'+(d?' done':'')+'"><input class="ck" type="checkbox" id="ck-'+s.id+'" data-id="'+s.id+'"'+(d?' checked':'')+' aria-label="Mark done: '+s.t+'">'+
+  '<details><summary><span class="t">'+s.t+'</span><span class="w">'+s.w+'</span></summary><div class="body"><div><h4>What to do</h4><p>'+s.d+'</p></div>'+
+  (HOW[s.id]?'<div><h4>Step by step</h4><ol class="how">'+HOW[s.id].map(function(x){return '<li>'+x+'</li>'}).join("")+'</ol></div>':'')+
+  snapHTML(s.id)+
+  '<div><h4>How you know it works</h4><p>'+s.c+'</p></div></div></details></div>';
+}
+function renderConfig(){
+  var cur=MODULES.filter(function(m){return m.id===S.mod})[0]||MODULES[0];
+  var h='<div class="cfg"><div class="rail" role="group" aria-label="Modules">';
+  MODULES.forEach(function(m){
+    var on=inScope(m);
+    h+='<button type="button" data-mod="'+m.id+'" aria-pressed="'+(m.id===cur.id)+'" class="'+(on?'':'off')+'"><span>'+m.name+(on?'':'<small>out of scope</small>')+'</span><span class="mono">'+count(m.steps)+'/'+m.steps.length+'</span></button>'});
+  h+='</div><div><div class="modhead"><h2>'+cur.name+'</h2><p class="sub" style="margin:0">'+cur.sum+'</p></div>';
+  h+='<div class="tools"><label><input type="checkbox" id="onlyOpen"'+(S.open?' checked':'')+'> Hide finished steps</label><button class="btn" id="copyBtn" type="button">Copy open steps</button></div>';
+  h+='<div class="steps">';
+  var list=cur.steps.filter(function(s){return !(S.open&&S.done[s.id])});
+  h+=list.length?list.map(stepHTML).join(""):'<p class="hint">Every step in this module is done.</p>';
+  h+='</div><div id="copyBox"></div></div></div>';
+  $("#v-config").innerHTML=h;
+}
+function renderChecklist(el,title,sub,list){
+  var groups={},order=[];
+  list.forEach(function(x){if(!groups[x.g]){groups[x.g]=[];order.push(x.g)}groups[x.g].push(x)});
+  var h='<h2>'+title+'</h2><p class="sub">'+sub+'</p>';
+  order.forEach(function(g){
+    h+='<div class="group"><h3>'+g+'</h3><div class="steps">';
+    groups[g].forEach(function(x){
+      var d=!!S.done[x.id];
+      h+='<div class="step'+(d?' done':'')+'"><input class="ck" type="checkbox" id="ck-'+x.id+'" data-id="'+x.id+'"'+(d?' checked':'')+' aria-label="Mark done: '+x.t+'"><div><span class="summary t" style="font-weight:600">'+x.t+'</span>'+(x.e?'<p class="hint" style="margin-top:2px">Expected: '+x.e+'</p>':'')+'</div></div>'});
+    h+='</div></div>'});
+  return h;
+}
+function renderTests(){
+  $("#v-tests").innerHTML=renderChecklist("#v-tests","Test scenarios","Run these with real documents in the test system. Tick a scenario when it passes and the result is recorded.",TESTS);
+}
+function renderGolive(){
+  var h=renderChecklist("#v-golive","Go-live readiness","Everything below should be ticked, or the open item accepted in writing by the business owner.",GOLIVE);
+  h+='<div class="group"><h3>Watch for</h3><div class="risks">'+RISKS.map(function(r){return '<div class="risk"><h3><span class="pill '+r.l+'">'+(r.l==="high"?"high":"medium")+'</span>'+r.t+'</h3><p>'+r.p+'</p></div>'}).join("")+'</div></div>';
+  $("#v-golive").innerHTML=h;
+}
+
+/* ---------- ROUTING ---------- */
+function route(){
+  var name=(location.hash||"#scope").slice(1);
+  if(!VIEWS.some(function(v){return v[0]===name}))name="scope";
+  VIEWS.forEach(function(v){$("#v-"+v[0]).hidden=v[0]!==name});
+  ({scope:renderScope,phases:renderPhases,config:renderConfig,tests:renderTests,golive:renderGolive})[name]();
+  renderTabs(name);renderMeter();
+}
+window.addEventListener("hashchange",route);
+
+/* ---------- EVENTS ---------- */
+document.addEventListener("change",function(e){
+  var t=e.target;
+  if(t.matches("input.ck")){
+    if(t.checked)S.done[t.dataset.id]=1;else delete S.done[t.dataset.id];
+    save();
+    var card=t.closest(".step");
+    if(card&&t.closest("#v-config")&&!S.open){
+      card.classList.toggle("done",t.checked);
+      var cm=MODULES.filter(function(m){return m.id===S.mod})[0];
+      var rb=document.querySelector('[data-mod="'+cm.id+'"] .mono');
+      if(rb)rb.textContent=count(cm.steps)+"/"+cm.steps.length;
+      renderTabs("config");renderMeter();return;
+    }
+    route();return;
+  }
+  if(t.id==="onlyOpen"){S.open=t.checked;renderConfig();return}
+  if(t.closest("#scopeForm")){
+    var f=$("#scopeForm"),g=function(n){var x=f.querySelector('input[name="'+n+'"]:checked');return x?x.value:""};
+    var all=function(n){return Array.prototype.map.call(f.querySelectorAll('input[name="'+n+'"]:checked'),function(x){return x.value})};
+    scope={feeder:g("feeder"),mods:all("mods"),regions:all("regions"),filing:g("filing"),g11:g("g11")};
+    S.scope=scope;scopeIsExample=false;save();
+    $("#flags").innerHTML=flags();renderTabs("scope");renderMeter();
+    var rows=document.querySelectorAll(".ws");
+    MODULES.forEach(function(m,i){var on=inScope(m);rows[i].className="ws"+(on?"":" off");rows[i].lastChild.textContent=on?m.steps.length+" steps":"out of scope"});
+  }
+});
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-mod]");
+  if(b){S.mod=b.dataset.mod;save();renderConfig();return}
+  if(e.target.id==="copyBtn")copyOpen();
+  if(e.target.id==="resetBtn"){
+    $("#resetBox").innerHTML='<div class="flag" style="margin-top:12px"><b>Reset everything?</b>This clears every tick and your scope answers in this browser.<div style="margin-top:8px;display:flex;gap:8px"><button class="btn danger" id="resetYes" type="button">Yes, reset</button><button class="btn" id="resetNo" type="button">Keep progress</button></div></div>';
+  }
+  if(e.target.id==="resetNo")$("#resetBox").innerHTML="";
+  if(e.target.id==="resetYes"){
+    S.done={};S.scope=null;S.mod="f";save();scope=JSON.parse(JSON.stringify(PRESET));scopeIsExample=true;route();
+  }
+});
+function copyOpen(){
+  var txt="GTS implementation: open configuration steps\n";
+  MODULES.forEach(function(m){
+    if(!inScope(m))return;
+    var o=m.steps.filter(function(s){return !S.done[s.id]});
+    if(o.length)txt+="\n"+m.name+"\n"+o.map(function(s){return "- [ ] "+s.t}).join("\n")+"\n";
+  });
+  var box=$("#copyBox");
+  function fallback(){box.innerHTML='<textarea class="out" id="outTa" readonly></textarea>';var ta=$("#outTa");ta.value=txt;ta.focus();ta.select()}
+  try{navigator.clipboard.writeText(txt).then(function(){box.innerHTML='<p class="hint" style="margin-top:10px">Copied. Paste it into your tracker or an email.</p>'},fallback)}catch(err){fallback()}
+}
+route();
+</script>
+
+</body>
+</html>
